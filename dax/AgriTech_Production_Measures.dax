@@ -1,0 +1,451 @@
+/*
+========================================================
+AgriTech | Egypt | Production & Crops
+Measure Table: measures_production
+========================================================
+ملحوظتين مهمين قبل ما تستخدم الملف ده:
+
+1. "Top Crop Production" (28.4M) و"Wheat Production" (15.2M)
+   ف الصورة المرجعية رقمين مختلفين لنفس المحصول تقريبًا (القمح
+   هو أكبر محصول أصلاً زي ما ظاهر في Top 10). في بياناتك
+   الحقيقية الاتنين هيطلعوا **نفس الرقم بالظبط** لأن القمح
+   فعلاً هو المحصول الأكبر إنتاجًا - مش غلط مني، الصورة نفسها
+   فيها رقمين وهميين مش متطابقين لبعض.
+
+2. شارت "Crop Yield Performance" محتاج تجميع "Other Crops"
+   (كل المحاصيل التانية في فئة واحدة) - ده مش ممكن بـ Measure
+   لوحده، محتاج عمود محسوب (Calculated Column) جديد في Dim_Item
+   أول حاجة. حطيته في آخر الملف ده واضح إنه عمود مش Measure.
+========================================================
+*/
+
+DEFINE
+
+// ======================================================
+// 01. التحكم في السنة (Year Control)
+// الصفحة دي كلها من جدول واحد أساسي (Fact_Crops)، فمحتاجين
+// بس سنة واحدة للمحاصيل. سنة السكان منفصلة لأنها من جدول تاني
+// (Fact_Country_Year) ومحتاجة لكارت "Wheat per Person"
+// ======================================================
+
+MEASURE 'measures_production'[P_Selected_Crop_Year] =
+VAR SelectedYear = SELECTEDVALUE(Dim_Year[YearNumber])
+VAR LatestYear =
+    CALCULATE(MAX(Fact_Crops[YearNumber]), REMOVEFILTERS(Dim_Year))
+RETURN
+COALESCE(SelectedYear, LatestYear)
+
+MEASURE 'measures_production'[P_Selected_Population_Year] =
+// آخر سنة فيها رقم سكان حقيقي (مش NULL) - نفس منطق مقياس
+// Overview، معمول بشكل مستقل هنا عشان جدول measures_production
+// يفضل قائم بذاته من غير ما يعتمد على جدول measures_overview
+VAR SelectedYear = SELECTEDVALUE(Dim_Year[YearNumber])
+VAR LatestYear =
+    CALCULATE(
+        MAX(Fact_Country_Year[YearNumber]),
+        REMOVEFILTERS(Dim_Year),
+        Fact_Country_Year[Country_Code] = "EGY",
+        NOT ISBLANK(Fact_Country_Year[Population])
+    )
+VAR SelectedYearHasData =
+    CALCULATE(
+        COUNTROWS(Fact_Country_Year),
+        REMOVEFILTERS(Dim_Year),
+        Fact_Country_Year[Country_Code] = "EGY",
+        Fact_Country_Year[YearNumber] = SelectedYear,
+        NOT ISBLANK(Fact_Country_Year[Population])
+    )
+RETURN
+IF(NOT ISBLANK(SelectedYear) && SelectedYearHasData > 0, SelectedYear, LatestYear)
+
+
+// ======================================================
+// 02. كروت الـ KPI الستة - القيم الرئيسية
+// ======================================================
+
+MEASURE 'measures_production'[P_Total_Production] =
+// إجمالي إنتاج كل المحاصيل بالطن في السنة المختارة
+VAR Y = [P_Selected_Crop_Year]
+RETURN
+CALCULATE(
+    SUM(Fact_Crops[Production_t]),
+    Fact_Crops[YearNumber] = Y,
+    Dim_Item[Item_Type] = "Crop"
+)
+
+MEASURE 'measures_production'[P_Harvested_Area] =
+// إجمالي المساحة المحصودة بالهكتار (ممكن تتكرر لو موسمين في نفس السنة)
+VAR Y = [P_Selected_Crop_Year]
+RETURN
+CALCULATE(
+    SUM(Fact_Crops[Area_Harvested_ha]),
+    Fact_Crops[YearNumber] = Y,
+    Dim_Item[Item_Type] = "Crop"
+)
+
+MEASURE 'measures_production'[P_Average_Yield_t_ha] =
+// متوسط مرجّح = إجمالي الإنتاج ÷ إجمالي المساحة (أدق من AVERAGE
+// مباشر على عمود الإنتاجية لأنه بيدي وزن أكبر للمحاصيل الأوسع مساحة)
+DIVIDE([P_Total_Production], [P_Harvested_Area])
+
+MEASURE 'measures_production'[P_Top_Crop] =
+// اسم المحصول صاحب أعلى إنتاج في السنة المختارة (بيتغيّر تلقائي
+// لو غيّرت السنة، مش ثابت على "قمح" دايمًا)
+VAR Y = [P_Selected_Crop_Year]
+VAR CropTable =
+    TOPN(
+        1,
+        ADDCOLUMNS(
+            FILTER(ALL(Dim_Item[Item], Dim_Item[Item_Type]), Dim_Item[Item_Type] = "Crop"),
+            "__Production",
+                CALCULATE(SUM(Fact_Crops[Production_t]), REMOVEFILTERS(Dim_Year), Fact_Crops[YearNumber] = Y)
+        ),
+        [__Production], DESC,
+        Dim_Item[Item], ASC
+    )
+RETURN
+CONCATENATEX(CropTable, Dim_Item[Item], ", ")
+
+MEASURE 'measures_production'[P_Top_Crop_Production] =
+// كمية إنتاج أكبر محصول (كارت "Top Crop Production")
+VAR Y = [P_Selected_Crop_Year]
+VAR CropTable =
+    TOPN(
+        1,
+        ADDCOLUMNS(
+            FILTER(ALL(Dim_Item[Item], Dim_Item[Item_Type]), Dim_Item[Item_Type] = "Crop"),
+            "__Production",
+                CALCULATE(SUM(Fact_Crops[Production_t]), REMOVEFILTERS(Dim_Year), Fact_Crops[YearNumber] = Y)
+        ),
+        [__Production], DESC,
+        Dim_Item[Item], ASC
+    )
+RETURN
+MAXX(CropTable, [__Production])
+
+MEASURE 'measures_production'[P_Top_Crop_Share_Pct] =
+// نسبة أكبر محصول من إجمالي الإنتاج (الرقم اللي بيظهر في
+// "Key Insights" زي "22.8% of total")
+DIVIDE([P_Top_Crop_Production], [P_Total_Production])
+
+MEASURE 'measures_production'[P_Wheat_Production] =
+// إنتاج القمح تحديدًا (فلترة مباشرة على Item = Wheat، بغض النظر
+// هل هو أكبر محصول ولا لأ)
+VAR Y = [P_Selected_Crop_Year]
+RETURN
+CALCULATE(
+    SUM(Fact_Crops[Production_t]),
+    REMOVEFILTERS(Dim_Year),
+    Fact_Crops[YearNumber] = Y,
+    Dim_Item[Item] = "Wheat"
+)
+
+MEASURE 'measures_production'[P_Wheat_Per_Person_kg] =
+// نصيب الفرد من إنتاج القمح بالكيلوجرام - إنتاج القمح (طن) ×
+// 1000 عشان يتحول كيلو، تقسيم على عدد السكان. مؤشر مباشر على
+// الاكتفاء الذاتي من السلعة الغذائية الأهم في مصر
+VAR Y = [P_Selected_Population_Year]
+VAR Pop =
+    CALCULATE(
+        SUM(Fact_Country_Year[Population]),
+        REMOVEFILTERS(Dim_Year),
+        Fact_Country_Year[YearNumber] = Y,
+        Fact_Country_Year[Country_Code] = "EGY"
+    )
+RETURN
+DIVIDE([P_Wheat_Production] * 1000, Pop)
+
+
+// ======================================================
+// 03. التغيّر السنوي (YoY) للكروت الستة
+// كل كارت KPI محتاج 3 مقاييس: قيمة السنة اللي فاتت، نسبة
+// التغيّر، والجملة الجاهزة للعرض تحت الكارت
+// ======================================================
+
+MEASURE 'measures_production'[P_Production_Previous_Year] =
+VAR Y = [P_Selected_Crop_Year]
+RETURN
+CALCULATE(
+    SUM(Fact_Crops[Production_t]),
+    REMOVEFILTERS(Dim_Year),
+    Fact_Crops[YearNumber] = Y - 1,
+    Dim_Item[Item_Type] = "Crop"
+)
+
+MEASURE 'measures_production'[P_Production_YoY_Pct] =
+DIVIDE([P_Total_Production] - [P_Production_Previous_Year], [P_Production_Previous_Year])
+
+MEASURE 'measures_production'[P_Production_YoY_Label] =
+VAR G = [P_Production_YoY_Pct]
+RETURN
+IF(ISBLANK(G), "No prior-year comparison",
+   IF(G >= 0, "↑ ", "↓ ") & FORMAT(ABS(G), "0.0%") & " vs " & FORMAT([P_Selected_Crop_Year] - 1, "0"))
+
+MEASURE 'measures_production'[P_Area_Previous_Year] =
+VAR Y = [P_Selected_Crop_Year]
+RETURN
+CALCULATE(
+    SUM(Fact_Crops[Area_Harvested_ha]),
+    REMOVEFILTERS(Dim_Year),
+    Fact_Crops[YearNumber] = Y - 1,
+    Dim_Item[Item_Type] = "Crop"
+)
+
+MEASURE 'measures_production'[P_Area_YoY_Pct] =
+DIVIDE([P_Harvested_Area] - [P_Area_Previous_Year], [P_Area_Previous_Year])
+
+MEASURE 'measures_production'[P_Area_YoY_Label] =
+VAR G = [P_Area_YoY_Pct]
+RETURN
+IF(ISBLANK(G), "No prior-year comparison",
+   IF(G >= 0, "↑ ", "↓ ") & FORMAT(ABS(G), "0.0%") & " vs " & FORMAT([P_Selected_Crop_Year] - 1, "0"))
+
+MEASURE 'measures_production'[P_Yield_Previous_Year_t_ha] =
+DIVIDE([P_Production_Previous_Year], [P_Area_Previous_Year])
+
+MEASURE 'measures_production'[P_Yield_YoY_Pct] =
+DIVIDE([P_Average_Yield_t_ha] - [P_Yield_Previous_Year_t_ha], [P_Yield_Previous_Year_t_ha])
+
+MEASURE 'measures_production'[P_Yield_YoY_Label] =
+VAR G = [P_Yield_YoY_Pct]
+RETURN
+IF(ISBLANK(G), "No prior-year comparison",
+   IF(G >= 0, "↑ ", "↓ ") & FORMAT(ABS(G), "0.0%") & " vs " & FORMAT([P_Selected_Crop_Year] - 1, "0"))
+
+MEASURE 'measures_production'[P_Top_Crop_Production_Previous_Year] =
+// إنتاج **نفس** المحصول اللي كان الأكبر في السنة المختارة، في
+// السنة اللي فاتت (مش أكبر محصول في السنة اللي فاتت لو كان مختلف)
+VAR Y = [P_Selected_Crop_Year]
+VAR TopItem =
+    VAR CropTable =
+        TOPN(
+            1,
+            ADDCOLUMNS(
+                FILTER(ALL(Dim_Item[Item], Dim_Item[Item_Type]), Dim_Item[Item_Type] = "Crop"),
+                "__Production",
+                    CALCULATE(SUM(Fact_Crops[Production_t]), REMOVEFILTERS(Dim_Year), Fact_Crops[YearNumber] = Y)
+            ),
+            [__Production], DESC,
+            Dim_Item[Item], ASC
+        )
+    RETURN
+    MAXX(CropTable, Dim_Item[Item])
+RETURN
+CALCULATE(
+    SUM(Fact_Crops[Production_t]),
+    REMOVEFILTERS(Dim_Year),
+    Fact_Crops[YearNumber] = Y - 1,
+    Dim_Item[Item] = TopItem
+)
+
+MEASURE 'measures_production'[P_Top_Crop_YoY_Pct] =
+DIVIDE(
+    [P_Top_Crop_Production] - [P_Top_Crop_Production_Previous_Year],
+    [P_Top_Crop_Production_Previous_Year]
+)
+
+MEASURE 'measures_production'[P_Top_Crop_YoY_Label] =
+VAR G = [P_Top_Crop_YoY_Pct]
+RETURN
+IF(ISBLANK(G), "No prior-year comparison",
+   IF(G >= 0, "↑ ", "↓ ") & FORMAT(ABS(G), "0.0%") & " vs " & FORMAT([P_Selected_Crop_Year] - 1, "0"))
+
+MEASURE 'measures_production'[P_Wheat_Production_Previous_Year] =
+VAR Y = [P_Selected_Crop_Year]
+RETURN
+CALCULATE(
+    SUM(Fact_Crops[Production_t]),
+    REMOVEFILTERS(Dim_Year),
+    Fact_Crops[YearNumber] = Y - 1,
+    Dim_Item[Item] = "Wheat"
+)
+
+MEASURE 'measures_production'[P_Wheat_YoY_Pct] =
+DIVIDE(
+    [P_Wheat_Production] - [P_Wheat_Production_Previous_Year],
+    [P_Wheat_Production_Previous_Year]
+)
+
+MEASURE 'measures_production'[P_Wheat_YoY_Label] =
+VAR G = [P_Wheat_YoY_Pct]
+RETURN
+IF(ISBLANK(G), "No prior-year comparison",
+   IF(G >= 0, "↑ ", "↓ ") & FORMAT(ABS(G), "0.0%") & " vs " & FORMAT([P_Selected_Crop_Year] - 1, "0"))
+
+MEASURE 'measures_production'[P_Wheat_Per_Person_Previous_Year_kg] =
+VAR Y = [P_Selected_Population_Year]
+VAR PrevPop =
+    CALCULATE(
+        SUM(Fact_Country_Year[Population]),
+        REMOVEFILTERS(Dim_Year),
+        Fact_Country_Year[YearNumber] = Y - 1,
+        Fact_Country_Year[Country_Code] = "EGY"
+    )
+RETURN
+DIVIDE([P_Wheat_Production_Previous_Year] * 1000, PrevPop)
+
+MEASURE 'measures_production'[P_Wheat_Per_Person_YoY_Pct] =
+DIVIDE(
+    [P_Wheat_Per_Person_kg] - [P_Wheat_Per_Person_Previous_Year_kg],
+    [P_Wheat_Per_Person_Previous_Year_kg]
+)
+
+MEASURE 'measures_production'[P_Wheat_Per_Person_YoY_Label] =
+VAR G = [P_Wheat_Per_Person_YoY_Pct]
+RETURN
+IF(ISBLANK(G), "No prior-year comparison",
+   IF(G >= 0, "↑ ", "↓ ") & FORMAT(ABS(G), "0.0%") & " vs " & FORMAT([P_Selected_Crop_Year] - 1, "0"))
+
+
+// ======================================================
+// 04. نص "Latest: ...." لكل كارت
+// كلهم مبنيين على سنة المحاصيل ماعدا Wheat per Person اللي
+// بتعتمد كمان على سنة السكان، فلو السنتين مختلفين هنعرض الأصغر
+// (الأكثر تقييدًا) عشان الكارت يبقى دقيق
+// ======================================================
+
+MEASURE 'measures_production'[P_Production_Latest_Label] =
+"Latest: " & FORMAT([P_Selected_Crop_Year], "0")
+
+MEASURE 'measures_production'[P_Area_Latest_Label] =
+"Latest: " & FORMAT([P_Selected_Crop_Year], "0")
+
+MEASURE 'measures_production'[P_Yield_Latest_Label] =
+"Latest: " & FORMAT([P_Selected_Crop_Year], "0")
+
+MEASURE 'measures_production'[P_Top_Crop_Latest_Label] =
+"Latest: " & FORMAT([P_Selected_Crop_Year], "0")
+
+MEASURE 'measures_production'[P_Wheat_Latest_Label] =
+"Latest: " & FORMAT([P_Selected_Crop_Year], "0")
+
+MEASURE 'measures_production'[P_Wheat_Per_Person_Latest_Label] =
+"Latest: " & FORMAT(MIN([P_Selected_Crop_Year], [P_Selected_Population_Year]), "0")
+
+
+// ======================================================
+// 05. مقاييس الاتجاه عبر السنين (Trend Measures)
+// دول مختلفين عن اللي فوق: مفيهمش قفل على سنة معينة، عشان
+// يتحطوا في شارت خطي/عمودي بيعرض كل السنين مع بعض (كل نقطة
+// بتاخد قيمتها من فلتر السنة اللي في الشارت نفسه تلقائيًا).
+// بيتحطوا في فيجوال معاه Dim_Item[Item] (legend أو rows) عشان
+// يطلعوا مقسّمين لكل محصول لوحده - زي شارت "3-Crop Production
+// Trend" و"Crop × Year × Production" matrix
+// ======================================================
+
+MEASURE 'measures_production'[P_Crop_Production_Trend] =
+// إنتاج أي محصول عبر أي سنة - بيتحدد تلقائي من الفلتر البصري
+// (Legend أو Matrix rows/columns) اللي حاطه في الفيجوال
+CALCULATE(SUM(Fact_Crops[Production_t]), Dim_Item[Item_Type] = "Crop")
+
+MEASURE 'measures_production'[P_Crop_Area_Trend] =
+CALCULATE(SUM(Fact_Crops[Area_Harvested_ha]), Dim_Item[Item_Type] = "Crop")
+
+MEASURE 'measures_production'[P_Crop_Yield_Trend_t_ha] =
+DIVIDE([P_Crop_Production_Trend], [P_Crop_Area_Trend])
+
+
+// ======================================================
+// 06. التغيّر السنوي "لكل سنة في الشارت نفسه" (ليس سنة واحدة
+// مختارة) - لازم يكون مقياس مختلف عن القسم 03 لأن شارت
+// "Year-over-Year Production Change" بيعرض 5 أعمدة (2020-2024)
+// كل واحد بالتغيّر بتاعه هو، مش كلهم بنفس "السنة المختارة"
+// ======================================================
+
+MEASURE 'measures_production'[P_Production_YoY_Pct_ByAxisYear] =
+// نفس حساب YoY% لكن بيستخدم السنة اللي الشارت نفسه حاطها في
+// العمود/الصف (مش [P_Selected_Crop_Year] الثابتة)، عشان تظهر
+// قيمة مختلفة لكل عمود في شارت الأعمدة
+VAR CurrYear = SELECTEDVALUE(Dim_Year[YearNumber])
+VAR CurrVal = [P_Crop_Production_Trend]
+VAR PrevVal =
+    CALCULATE(
+        [P_Crop_Production_Trend],
+        REMOVEFILTERS(Dim_Year),
+        Fact_Crops[YearNumber] = CurrYear - 1
+    )
+RETURN
+DIVIDE(CurrVal - PrevVal, PrevVal)
+
+
+// ======================================================
+// 07. توزيع المساحة المحصودة حسب المحصول (نسبة مئوية)
+// لشارت "Harvested Area Distribution by Crop" الدائري
+// ======================================================
+
+MEASURE 'measures_production'[P_Crop_Area_Share_Pct] =
+// نسبة مساحة المحصول (حسب فلتر Dim_Item في الشارت) من إجمالي
+// مساحة كل المحاصيل - بيستخدم ALL(Dim_Item) عشان ياخد الإجمالي
+// الحقيقي بغض النظر عن أي محصول متفلتر عليه السياق الحالي
+VAR Y = [P_Selected_Crop_Year]
+VAR CropArea =
+    CALCULATE(SUM(Fact_Crops[Area_Harvested_ha]), Fact_Crops[YearNumber] = Y, Dim_Item[Item_Type] = "Crop")
+VAR TotalArea =
+    CALCULATE(
+        SUM(Fact_Crops[Area_Harvested_ha]),
+        REMOVEFILTERS(Dim_Item),
+        Fact_Crops[YearNumber] = Y,
+        Dim_Item[Item_Type] = "Crop"
+    )
+RETURN
+DIVIDE(CropArea, TotalArea)
+
+
+// ======================================================
+// 08. نصوص Key Insights (أسفل الصفحة)
+// ======================================================
+
+MEASURE 'measures_production'[P_Production_Insight_Text] =
+"Total crop production increased by " & FORMAT([P_Production_YoY_Pct], "0.0%") &
+" compared to " & FORMAT([P_Selected_Crop_Year] - 1, "0") & "."
+
+MEASURE 'measures_production'[P_Top_Crop_Insight_Text] =
+[P_Top_Crop] & " remains the leading crop with " &
+FORMAT([P_Top_Crop_Production] / 1000000, "0.0") & "M tons (" &
+FORMAT([P_Top_Crop_Share_Pct], "0.0%") & " of total)."
+
+MEASURE 'measures_production'[P_Yield_Insight_Text] =
+"Average crop yield improved by " & FORMAT([P_Yield_YoY_Pct], "0.0%") &
+" vs " & FORMAT([P_Selected_Crop_Year] - 1, "0") & "."
+
+MEASURE 'measures_production'[P_Area_Insight_Text] =
+"Harvested area increased by " & FORMAT([P_Area_YoY_Pct], "0.0%") &
+" compared to " & FORMAT([P_Selected_Crop_Year] - 1, "0") & "."
+
+MEASURE 'measures_production'[P_Food_Security_Status] =
+// توصيف نصي بسيط لحالة الأمن الغذائي بناءً على الإنتاج والإنتاجية
+// مع بعض - منطق مبسط: لو الاتنين بيزيدوا، الاتجاه إيجابي
+VAR P = [P_Production_YoY_Pct]
+VAR Yd = [P_Yield_YoY_Pct]
+RETURN
+SWITCH(
+    TRUE(),
+    ISBLANK(P) || ISBLANK(Yd), "Limited comparison",
+    P > 0 && Yd > 0, "Positive Trend",
+    P > 0 || Yd > 0, "Mixed Trend",
+    "Needs Attention"
+)
+
+MEASURE 'measures_production'[P_Food_Security_Insight_Text] =
+"Higher production and " &
+IF([P_Yield_YoY_Pct] >= 0, "stable", "declining") &
+" crop mix support food security."
+
+
+// ======================================================
+// اختبار سريع قبل Update model
+// ======================================================
+EVALUATE
+ROW(
+    "Total Production", [P_Total_Production],
+    "Harvested Area", [P_Harvested_Area],
+    "Average Yield", [P_Average_Yield_t_ha],
+    "Top Crop", [P_Top_Crop],
+    "Top Crop Production", [P_Top_Crop_Production],
+    "Top Crop Share %", [P_Top_Crop_Share_Pct],
+    "Wheat Production", [P_Wheat_Production],
+    "Wheat per Person (kg)", [P_Wheat_Per_Person_kg],
+    "Production YoY Label", [P_Production_YoY_Label],
+    "Top Crop Insight", [P_Top_Crop_Insight_Text],
+    "Food Security Status", [P_Food_Security_Status]
+)

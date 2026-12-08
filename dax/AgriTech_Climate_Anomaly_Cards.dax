@@ -1,0 +1,213 @@
+/*
+========================================================
+AgriTech | Egypt | Climate & Agriculture
+4 كروت التحليل المناخي (Climate Analytics Cards)
+Measure Table: 'measures_Climate & Agriculture'
+========================================================
+الكروت:
+1. Seasonal Range      -> °C (أسخن شهر - أبرد شهر)
+2. Dry Records         -> % من (موقع x شهر) اللي مفيهوش مطر
+3. Temperature Anomaly -> °C فرق السنة عن متوسط 2000-2024
+4. Rainfall Anomaly    -> % فرق أمطار السنة عن متوسط 2000-2024
+
+تأكدت من التعريفات دي بحسابها مباشرة على ملفاتك الخام (Temperature
+و Rainfall) لسنة 2024، وطلعت بالظبط زي الصورة:
+   Seasonal Range = 19.2 | Dry Records = 53.8%
+   Temp Anomaly   = +0.70 | Rainfall Anomaly = -3.6%
+لما تبني الكروت اختار سنة 2024 وراجع إن نفس الأرقام طالعة.
+========================================================
+*/
+
+DEFINE
+
+// ======================================================
+// 00. السنة المختارة (نفس المقياس اللي في الملف السابق)
+// موجود قبل كده - لو شغلت ملف الـ Climate الأول، تعريفه هنا
+// بيستبدل نفسه عادي من غير أي مشكلة. بنعيده بس عشان الملف
+// ده يشتغل لوحده من غير ما يعتمد على حاجة تانية
+// ======================================================
+
+MEASURE 'measures_Climate & Agriculture'[C_Selected_Climate_Year] =
+VAR SelectedYear = SELECTEDVALUE(Dim_Year[YearNumber])
+VAR LatestYear =
+    CALCULATE(MAX(Calendar[YearNumber]), REMOVEFILTERS(Dim_Year))
+VAR SelectedYearExists =
+    CALCULATE(COUNTROWS(Fact_Climate), REMOVEFILTERS(Dim_Year), Calendar[YearNumber] = SelectedYear)
+RETURN
+IF(NOT ISBLANK(SelectedYear) && SelectedYearExists > 0, SelectedYear, LatestYear)
+
+
+// ======================================================
+// 01. Seasonal Range - المدى الموسمي (°C)
+// ======================================================
+
+MEASURE 'measures_Climate & Agriculture'[C_Seasonal_Range] =
+// المدى الموسمي = متوسط حرارة أسخن شهر - متوسط حرارة أبرد شهر
+// في السنة. بيقيس "الفصول متباينة قد إيه": كل ما الرقم أكبر،
+// الفرق بين الصيف والشتا أكبر.
+// خطوات الحساب: (1) نجيب متوسط الحرارة لكل شهر من الـ 12 على
+// كل نقاط الرصد. (2) ناخد أعلى متوسط شهري وأقل متوسط شهري.
+// (3) نطرحهم.
+// ملحوظة: ده مختلف عن "أعلى قراءة - أقل قراءة" (C_Max_Temperature
+// - C_Min_Temperature)، لأن دي بتاخد قراءات نقاط منفردة فبتطلع
+// أكبر بكتير - هنا بنقارن متوسطات شهور كاملة، فالرقم أهدى وأدق
+VAR Y = [C_Selected_Climate_Year]
+VAR MonthlyMeans =
+    ADDCOLUMNS(
+        CALCULATETABLE(
+            VALUES(Calendar[MonthNumber]),
+            REMOVEFILTERS(Dim_Year),
+            Calendar[YearNumber] = Y
+        ),
+        "__AvgTemp",
+            CALCULATE(
+                AVERAGE(Fact_Climate[Temperature_C]),
+                REMOVEFILTERS(Dim_Year),
+                Calendar[YearNumber] = Y
+            )
+    )
+RETURN
+MAXX(MonthlyMeans, [__AvgTemp]) - MINX(MonthlyMeans, [__AvgTemp])
+
+
+// ======================================================
+// 02. Dry Records - السجلات الجافة (%)
+// ======================================================
+
+MEASURE 'measures_Climate & Agriculture'[C_Dry_Records_Pct] =
+// "السجل" هنا = صف واحد في Fact_Climate = (نقطة جغرافية x شهر).
+// بنحسب نسبة السجلات اللي المطر فيها = 0 مم بالظبط.
+// 53.8% يعني أكتر من نص (موقع-شهر) مفيهوش ولا نقطة مطر - وده
+// طبيعي في مصر لأن أغلب مساحتها صحراء ومطرها شتوي وساحلي بس.
+// استخدمنا FILTER مع NOT ISBLANK عشان القيمة الفاضية (NULL) مش
+// تتحسب غلط كأنها صفر (في DAX الفاضي بيساوي صفر في المقارنة)
+VAR Y = [C_Selected_Climate_Year]
+VAR Scope =
+    CALCULATETABLE(
+        Fact_Climate,
+        REMOVEFILTERS(Dim_Year),
+        Calendar[YearNumber] = Y
+    )
+VAR TotalRows =
+    COUNTROWS(FILTER(Scope, NOT ISBLANK(Fact_Climate[Rainfall_mm])))
+VAR DryRows =
+    COUNTROWS(
+        FILTER(
+            Scope,
+            NOT ISBLANK(Fact_Climate[Rainfall_mm]) && Fact_Climate[Rainfall_mm] = 0
+        )
+    )
+RETURN
+DIVIDE(DryRows, TotalRows)
+
+
+// ======================================================
+// 03. Temperature Anomaly - شذوذ الحرارة (°C)
+// ======================================================
+
+MEASURE 'measures_Climate & Agriculture'[C_Temperature_Anomaly] =
+// "الشذوذ" (Anomaly) مصطلح مناخي معناه: فرق قيمة السنة عن
+// المتوسط طويل المدى (الـ Baseline، هنا متوسط كل سنين 2000-2024).
+// +0.70 يعني السنة دي أسخن من المتوسط بـ 0.7 درجة مئوية.
+// العلماء بيستخدموا الشذوذ بدل درجة الحرارة الخام لتتبع الاحترار
+// لأنه بيشيل أثر الموقع والفصول ويبيّن الاتجاه بس.
+// بنشيل فلتر السنة بس من الـ Baseline (REMOVEFILTERS على
+// YearNumber) وبنسيب أي فلتر شهر أو موقع زي ما هو، عشان المقارنة
+// تفضل "نفس الشهر/الموقع مقابل متوسطه"
+VAR Y = [C_Selected_Climate_Year]
+VAR YearAvg =
+    CALCULATE(
+        AVERAGE(Fact_Climate[Temperature_C]),
+        REMOVEFILTERS(Dim_Year),
+        Calendar[YearNumber] = Y
+    )
+VAR BaselineAvg =
+    CALCULATE(
+        AVERAGE(Fact_Climate[Temperature_C]),
+        REMOVEFILTERS(Dim_Year),
+        REMOVEFILTERS(Calendar[YearNumber])
+    )
+RETURN
+YearAvg - BaselineAvg
+
+
+// ======================================================
+// 04. Rainfall Anomaly - شذوذ الأمطار (%)
+// ======================================================
+
+MEASURE 'measures_Climate & Agriculture'[C_Rainfall_Anomaly_Pct] =
+// نفس فكرة شذوذ الحرارة بس بالنسبة المئوية: (أمطار السنة - متوسط
+// 2000-2024) / المتوسط. -3.6% يعني أمطار السنة أقل من المتوسط
+// طويل المدى بـ 3.6%.
+// لاحظ: مفيش "x 12" هنا، لأن الأمطار السنوية = متوسط الشهر x 12
+// وده بيظهر في البسط والمقام فبيتلغي من النسبة - النتيجة نفسها
+// بالظبط زي لو حسبناها بالأمطار السنوية
+VAR Y = [C_Selected_Climate_Year]
+VAR YearRain =
+    CALCULATE(
+        AVERAGE(Fact_Climate[Rainfall_mm]),
+        REMOVEFILTERS(Dim_Year),
+        Calendar[YearNumber] = Y
+    )
+VAR BaselineRain =
+    CALCULATE(
+        AVERAGE(Fact_Climate[Rainfall_mm]),
+        REMOVEFILTERS(Dim_Year),
+        REMOVEFILTERS(Calendar[YearNumber])
+    )
+RETURN
+DIVIDE(YearRain - BaselineRain, BaselineRain)
+
+
+// ======================================================
+// 05. نصوص جاهزة للعرض في الكروت
+// ======================================================
+
+MEASURE 'measures_Climate & Agriculture'[C_Seasonal_Range_Card_Label] =
+// 19.2
+FORMAT([C_Seasonal_Range], "0.0")
+
+MEASURE 'measures_Climate & Agriculture'[C_Dry_Records_Card_Label] =
+// 53.8%
+FORMAT([C_Dry_Records_Pct], "0.0%")
+
+MEASURE 'measures_Climate & Agriculture'[C_Temperature_Anomaly_Card_Label] =
+// +0.70 (بعلامة + صريحة للموجب، زي الصورة)
+FORMAT([C_Temperature_Anomaly], "+0.00;-0.00;0.00")
+
+MEASURE 'measures_Climate & Agriculture'[C_Rainfall_Anomaly_Card_Label] =
+// -3.6% (والموجب يبان +x.x%)
+FORMAT([C_Rainfall_Anomaly_Pct], "+0.0%;-0.0%;0.0%")
+
+MEASURE 'measures_Climate & Agriculture'[C_Climate_Baseline_Period_Label] =
+// فترة الـ Baseline بتتقري من الداتا نفسها (مش مكتوبة يدوي)،
+// فلو ضفت سنين جديدة بكرة، النص بيتحدّث لوحده
+VAR FirstY = CALCULATE(MIN(Calendar[YearNumber]), REMOVEFILTERS(Dim_Year), REMOVEFILTERS(Calendar))
+VAR LastY  = CALCULATE(MAX(Calendar[YearNumber]), REMOVEFILTERS(Dim_Year), REMOVEFILTERS(Calendar))
+RETURN
+FORMAT(FirstY, "0") & "–" & FORMAT(LastY, "0")
+
+MEASURE 'measures_Climate & Agriculture'[C_Temperature_Anomaly_Subtitle] =
+// °C vs 2000–2024 mean
+"°C vs " & [C_Climate_Baseline_Period_Label] & " mean"
+
+MEASURE 'measures_Climate & Agriculture'[C_Rainfall_Anomaly_Subtitle] =
+// vs 2000–2024 mean
+"vs " & [C_Climate_Baseline_Period_Label] & " mean"
+
+
+// ======================================================
+// اختبار سريع قبل Update model
+// من غير سلايسر، السنة بتبقى آخر سنة (2024)، المفروض تطلع:
+// 19.2 | 53.8% | +0.70 | -3.6%
+// ======================================================
+EVALUATE
+ROW(
+    "Selected Year", [C_Selected_Climate_Year],
+    "Seasonal Range", [C_Seasonal_Range_Card_Label],
+    "Dry Records", [C_Dry_Records_Card_Label],
+    "Temperature Anomaly", [C_Temperature_Anomaly_Card_Label],
+    "Rainfall Anomaly", [C_Rainfall_Anomaly_Card_Label],
+    "Temp Subtitle", [C_Temperature_Anomaly_Subtitle],
+    "Rain Subtitle", [C_Rainfall_Anomaly_Subtitle]
+)

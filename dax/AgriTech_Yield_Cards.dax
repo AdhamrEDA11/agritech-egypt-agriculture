@@ -1,0 +1,144 @@
+/*
+========================================================
+AgriTech | Egypt | Production & Crops
+4 كروت الإنتاجية لكل محصول (Wheat / Maize / Rice / Other Crops)
+========================================================
+شرط أساسي: الكارت الرابع (Other Crops) محتاج العمود المحسوب
+Yield_Chart_Group في Dim_Item اللي اتفقنا عليه قبل كده. لو
+لسه معملتوش، ارجع لتعليمات العمود ده الأول قبل ما تستخدم آخر
+Measure في الملف ده.
+
+أسماء المحاصيل مأخوذة بالظبط من بياناتك الحقيقية (اتأكدت منها):
+"Wheat", "Maize (corn)", "Rice" - لاحظ "Maize (corn)" مش "Maize" بس
+========================================================
+*/
+
+DEFINE
+
+// ======================================================
+// القيم الرئيسية (الإنتاجية = إنتاج المحصول ÷ مساحته، مش AVERAGE
+// مباشر - نفس منطق P_Average_Yield_t_ha بالظبط بس لمحصول واحد محدد)
+// ======================================================
+
+MEASURE 'measures_production'[P_Wheat_Yield_t_ha] =
+VAR Y = [P_Selected_Crop_Year]
+VAR Prod = CALCULATE(SUM(Fact_Crops[Production_t]), REMOVEFILTERS(Dim_Year), Fact_Crops[YearNumber] = Y, Dim_Item[Item] = "Wheat")
+VAR Area = CALCULATE(SUM(Fact_Crops[Area_Harvested_ha]), REMOVEFILTERS(Dim_Year), Fact_Crops[YearNumber] = Y, Dim_Item[Item] = "Wheat")
+RETURN
+DIVIDE(Prod, Area)
+
+MEASURE 'measures_production'[P_Maize_Yield_t_ha] =
+VAR Y = [P_Selected_Crop_Year]
+VAR Prod = CALCULATE(SUM(Fact_Crops[Production_t]), REMOVEFILTERS(Dim_Year), Fact_Crops[YearNumber] = Y, Dim_Item[Item] = "Maize (corn)")
+VAR Area = CALCULATE(SUM(Fact_Crops[Area_Harvested_ha]), REMOVEFILTERS(Dim_Year), Fact_Crops[YearNumber] = Y, Dim_Item[Item] = "Maize (corn)")
+RETURN
+DIVIDE(Prod, Area)
+
+MEASURE 'measures_production'[P_Rice_Yield_t_ha] =
+VAR Y = [P_Selected_Crop_Year]
+VAR Prod = CALCULATE(SUM(Fact_Crops[Production_t]), REMOVEFILTERS(Dim_Year), Fact_Crops[YearNumber] = Y, Dim_Item[Item] = "Rice")
+VAR Area = CALCULATE(SUM(Fact_Crops[Area_Harvested_ha]), REMOVEFILTERS(Dim_Year), Fact_Crops[YearNumber] = Y, Dim_Item[Item] = "Rice")
+RETURN
+DIVIDE(Prod, Area)
+
+MEASURE 'measures_production'[P_Other_Crops_Yield_t_ha] =
+// كل المحاصيل ماعدا Wheat/Maize/Rice/Sugar cane/Sugar beet مجمّعين
+// مع بعض - بيستخدم العمود المحسوب Yield_Chart_Group (مش Item)
+VAR Y = [P_Selected_Crop_Year]
+VAR Prod = CALCULATE(SUM(Fact_Crops[Production_t]), REMOVEFILTERS(Dim_Year), Fact_Crops[YearNumber] = Y, Dim_Item[Yield_Chart_Group] = "Other Crops")
+VAR Area = CALCULATE(SUM(Fact_Crops[Area_Harvested_ha]), REMOVEFILTERS(Dim_Year), Fact_Crops[YearNumber] = Y, Dim_Item[Yield_Chart_Group] = "Other Crops")
+RETURN
+DIVIDE(Prod, Area)
+
+
+// ======================================================
+// السنة اللي فاتت (لحساب YoY%)
+// ======================================================
+
+MEASURE 'measures_production'[P_Wheat_Yield_Previous_Year_t_ha] =
+VAR Y = [P_Selected_Crop_Year]
+VAR Prod = CALCULATE(SUM(Fact_Crops[Production_t]), REMOVEFILTERS(Dim_Year), Fact_Crops[YearNumber] = Y - 1, Dim_Item[Item] = "Wheat")
+VAR Area = CALCULATE(SUM(Fact_Crops[Area_Harvested_ha]), REMOVEFILTERS(Dim_Year), Fact_Crops[YearNumber] = Y - 1, Dim_Item[Item] = "Wheat")
+RETURN
+DIVIDE(Prod, Area)
+
+MEASURE 'measures_production'[P_Maize_Yield_Previous_Year_t_ha] =
+VAR Y = [P_Selected_Crop_Year]
+VAR Prod = CALCULATE(SUM(Fact_Crops[Production_t]), REMOVEFILTERS(Dim_Year), Fact_Crops[YearNumber] = Y - 1, Dim_Item[Item] = "Maize (corn)")
+VAR Area = CALCULATE(SUM(Fact_Crops[Area_Harvested_ha]), REMOVEFILTERS(Dim_Year), Fact_Crops[YearNumber] = Y - 1, Dim_Item[Item] = "Maize (corn)")
+RETURN
+DIVIDE(Prod, Area)
+
+MEASURE 'measures_production'[P_Rice_Yield_Previous_Year_t_ha] =
+VAR Y = [P_Selected_Crop_Year]
+VAR Prod = CALCULATE(SUM(Fact_Crops[Production_t]), REMOVEFILTERS(Dim_Year), Fact_Crops[YearNumber] = Y - 1, Dim_Item[Item] = "Rice")
+VAR Area = CALCULATE(SUM(Fact_Crops[Area_Harvested_ha]), REMOVEFILTERS(Dim_Year), Fact_Crops[YearNumber] = Y - 1, Dim_Item[Item] = "Rice")
+RETURN
+DIVIDE(Prod, Area)
+
+MEASURE 'measures_production'[P_Other_Crops_Yield_Previous_Year_t_ha] =
+VAR Y = [P_Selected_Crop_Year]
+VAR Prod = CALCULATE(SUM(Fact_Crops[Production_t]), REMOVEFILTERS(Dim_Year), Fact_Crops[YearNumber] = Y - 1, Dim_Item[Yield_Chart_Group] = "Other Crops")
+VAR Area = CALCULATE(SUM(Fact_Crops[Area_Harvested_ha]), REMOVEFILTERS(Dim_Year), Fact_Crops[YearNumber] = Y - 1, Dim_Item[Yield_Chart_Group] = "Other Crops")
+RETURN
+DIVIDE(Prod, Area)
+
+
+// ======================================================
+// نسبة التغيّر % وجملة "↑ x.x% vs 2023" الجاهزة لكل كارت
+// ======================================================
+
+MEASURE 'measures_production'[P_Wheat_Yield_YoY_Pct] =
+DIVIDE([P_Wheat_Yield_t_ha] - [P_Wheat_Yield_Previous_Year_t_ha], [P_Wheat_Yield_Previous_Year_t_ha])
+
+MEASURE 'measures_production'[P_Wheat_Yield_YoY_Label] =
+VAR G = [P_Wheat_Yield_YoY_Pct]
+RETURN
+IF(ISBLANK(G), "No prior-year comparison",
+   IF(G >= 0, "↑ ", "↓ ") & FORMAT(ABS(G), "0.0%") & " vs " & FORMAT([P_Selected_Crop_Year] - 1, "0"))
+
+MEASURE 'measures_production'[P_Maize_Yield_YoY_Pct] =
+DIVIDE([P_Maize_Yield_t_ha] - [P_Maize_Yield_Previous_Year_t_ha], [P_Maize_Yield_Previous_Year_t_ha])
+
+MEASURE 'measures_production'[P_Maize_Yield_YoY_Label] =
+VAR G = [P_Maize_Yield_YoY_Pct]
+RETURN
+IF(ISBLANK(G), "No prior-year comparison",
+   IF(G >= 0, "↑ ", "↓ ") & FORMAT(ABS(G), "0.0%") & " vs " & FORMAT([P_Selected_Crop_Year] - 1, "0"))
+
+MEASURE 'measures_production'[P_Rice_Yield_YoY_Pct] =
+DIVIDE([P_Rice_Yield_t_ha] - [P_Rice_Yield_Previous_Year_t_ha], [P_Rice_Yield_Previous_Year_t_ha])
+
+MEASURE 'measures_production'[P_Rice_Yield_YoY_Label] =
+VAR G = [P_Rice_Yield_YoY_Pct]
+RETURN
+IF(ISBLANK(G), "No prior-year comparison",
+   IF(G >= 0, "↑ ", "↓ ") & FORMAT(ABS(G), "0.0%") & " vs " & FORMAT([P_Selected_Crop_Year] - 1, "0"))
+
+MEASURE 'measures_production'[P_Other_Crops_Yield_YoY_Pct] =
+DIVIDE(
+    [P_Other_Crops_Yield_t_ha] - [P_Other_Crops_Yield_Previous_Year_t_ha],
+    [P_Other_Crops_Yield_Previous_Year_t_ha]
+)
+
+MEASURE 'measures_production'[P_Other_Crops_Yield_YoY_Label] =
+VAR G = [P_Other_Crops_Yield_YoY_Pct]
+RETURN
+IF(ISBLANK(G), "No prior-year comparison",
+   IF(G >= 0, "↑ ", "↓ ") & FORMAT(ABS(G), "0.0%") & " vs " & FORMAT([P_Selected_Crop_Year] - 1, "0"))
+
+
+// ======================================================
+// اختبار سريع قبل Update model
+// ======================================================
+EVALUATE
+ROW(
+    "Wheat Yield", [P_Wheat_Yield_t_ha],
+    "Wheat YoY", [P_Wheat_Yield_YoY_Label],
+    "Maize Yield", [P_Maize_Yield_t_ha],
+    "Maize YoY", [P_Maize_Yield_YoY_Label],
+    "Rice Yield", [P_Rice_Yield_t_ha],
+    "Rice YoY", [P_Rice_Yield_YoY_Label],
+    "Other Crops Yield", [P_Other_Crops_Yield_t_ha],
+    "Other Crops YoY", [P_Other_Crops_Yield_YoY_Label]
+)

@@ -1,0 +1,240 @@
+/*
+========================================================
+AgriTech | Egypt | Climate & Agriculture
+Measure Table: 'measures_Climate & Agriculture'
+========================================================
+ملحوظة مهمة قبل أي حاجة: قسم "Climate & Production Insights"
+التحت في الصورة (4 كروت نصية) **مش محتاج Measures خالص**.
+اقرأهم تاني: "Temperature and agricultural production can be
+compared over the same annual timeline..." - ده نص شرح ثابت
+(Methodology note)، مش رقم بيتغيّر حسب السنة أو الفلتر. أنسب
+حاجة ليه فيجوال Text Box عادي تكتبه مرة واحدة يدوي، مش Measure.
+لو عملته Measure هيكون بس نفس الجملة الثابتة كل مرة - شغل زيادة
+من غير فايدة حقيقية. عشان كده مش هتلاقيه في الملف ده.
+
+ملحوظة تانية: لاحظت إن كارت "Agricultural Production" في الصورة
+مكتوب تحته "(Crops)" مش "(Climate)" زي باقي الكروت الأربعة - يعني
+سنته بتتحسب من Fact_Crops مش من بيانات المناخ. عشان كده عملتله
+Selected Year منفصل (C_Selected_Crop_Year) عن باقي الكروت.
+========================================================
+*/
+
+DEFINE
+
+// ======================================================
+// 01. التحكم في السنة (Year Control)
+// سنتين منفصلتين: واحدة لبيانات المناخ (حرارة/أمطار) وواحدة
+// للإنتاج الزراعي - لأن الكارت نفسه في التصميم موضّح إن مصدرهم
+// مختلف ("Climate" مقابل "Crops")
+// ======================================================
+
+MEASURE 'measures_Climate & Agriculture'[C_Selected_Climate_Year] =
+VAR SelectedYear = SELECTEDVALUE(Dim_Year[YearNumber])
+VAR LatestYear =
+    CALCULATE(MAX(Calendar[YearNumber]), REMOVEFILTERS(Dim_Year))
+VAR SelectedYearExists =
+    CALCULATE(COUNTROWS(Fact_Climate), REMOVEFILTERS(Dim_Year), Calendar[YearNumber] = SelectedYear)
+RETURN
+IF(NOT ISBLANK(SelectedYear) && SelectedYearExists > 0, SelectedYear, LatestYear)
+
+MEASURE 'measures_Climate & Agriculture'[C_Selected_Crop_Year] =
+VAR SelectedYear = SELECTEDVALUE(Dim_Year[YearNumber])
+VAR LatestYear =
+    CALCULATE(MAX(Fact_Crops[YearNumber]), REMOVEFILTERS(Dim_Year))
+RETURN
+COALESCE(SelectedYear, LatestYear)
+
+
+// ======================================================
+// 02. كروت الـ KPI الخمسة - القيم الرئيسية
+// ======================================================
+
+MEASURE 'measures_Climate & Agriculture'[C_Avg_Temperature] =
+// متوسط درجة الحرارة عبر كل نقاط الرصد الجغرافية والشهور
+VAR Y = [C_Selected_Climate_Year]
+RETURN
+CALCULATE(AVERAGE(Fact_Climate[Temperature_C]), REMOVEFILTERS(Dim_Year), Calendar[YearNumber] = Y)
+
+MEASURE 'measures_Climate & Agriculture'[C_Avg_Annual_Rainfall] =
+// منهجية محسوبة بالظبط زي ما موضّح في كارت "Rainfall
+// Calculation": متوسط المطر الشهري عبر كل النقاط × 12. صح
+// رياضيًا هنا لأن كل نقطة عندها بالظبط 12 قيمة شهرية في السنة
+VAR Y = [C_Selected_Climate_Year]
+RETURN
+CALCULATE(AVERAGE(Fact_Climate[Rainfall_mm]) * 12, REMOVEFILTERS(Dim_Year), Calendar[YearNumber] = Y)
+
+MEASURE 'measures_Climate & Agriculture'[C_Max_Temperature] =
+// أعلى درجة حرارة اتسجلت في أي شهر وأي نقطة خلال السنة
+VAR Y = [C_Selected_Climate_Year]
+RETURN
+CALCULATE(MAX(Fact_Climate[Temperature_C]), REMOVEFILTERS(Dim_Year), Calendar[YearNumber] = Y)
+
+MEASURE 'measures_Climate & Agriculture'[C_Min_Temperature] =
+// أقل درجة حرارة اتسجلت
+VAR Y = [C_Selected_Climate_Year]
+RETURN
+CALCULATE(MIN(Fact_Climate[Temperature_C]), REMOVEFILTERS(Dim_Year), Calendar[YearNumber] = Y)
+
+MEASURE 'measures_Climate & Agriculture'[C_Agricultural_Production] =
+// إجمالي إنتاج المحاصيل بالطن - من جدول تاني (Fact_Crops)،
+// عشان كده سنته منفصلة عن باقي كروت الصفحة
+VAR Y = [C_Selected_Crop_Year]
+RETURN
+CALCULATE(SUM(Fact_Crops[Production_t]), Fact_Crops[YearNumber] = Y, Dim_Item[Item_Type] = "Crop")
+
+
+// ======================================================
+// 03. السنة اللي فاتت + نسبة التغيّر + الجملة الجاهزة
+// ======================================================
+
+MEASURE 'measures_Climate & Agriculture'[C_Temperature_Previous_Year] =
+VAR Y = [C_Selected_Climate_Year]
+RETURN
+CALCULATE(AVERAGE(Fact_Climate[Temperature_C]), REMOVEFILTERS(Dim_Year), Calendar[YearNumber] = Y - 1)
+
+MEASURE 'measures_Climate & Agriculture'[C_Temperature_YoY_Pct] =
+DIVIDE([C_Avg_Temperature] - [C_Temperature_Previous_Year], [C_Temperature_Previous_Year])
+
+MEASURE 'measures_Climate & Agriculture'[C_Temperature_YoY_Label] =
+VAR G = [C_Temperature_YoY_Pct]
+RETURN
+IF(ISBLANK(G), "No prior-year comparison",
+   IF(G >= 0, "↑ ", "↓ ") & FORMAT(ABS(G), "0.0%") & " vs " & FORMAT([C_Selected_Climate_Year] - 1, "0"))
+
+MEASURE 'measures_Climate & Agriculture'[C_Rainfall_Previous_Year] =
+VAR Y = [C_Selected_Climate_Year]
+RETURN
+CALCULATE(AVERAGE(Fact_Climate[Rainfall_mm]) * 12, REMOVEFILTERS(Dim_Year), Calendar[YearNumber] = Y - 1)
+
+MEASURE 'measures_Climate & Agriculture'[C_Rainfall_YoY_Pct] =
+DIVIDE([C_Avg_Annual_Rainfall] - [C_Rainfall_Previous_Year], [C_Rainfall_Previous_Year])
+
+MEASURE 'measures_Climate & Agriculture'[C_Rainfall_YoY_Label] =
+VAR G = [C_Rainfall_YoY_Pct]
+RETURN
+IF(ISBLANK(G), "No prior-year comparison",
+   IF(G >= 0, "↑ ", "↓ ") & FORMAT(ABS(G), "0.0%") & " vs " & FORMAT([C_Selected_Climate_Year] - 1, "0"))
+
+MEASURE 'measures_Climate & Agriculture'[C_Max_Temperature_Previous_Year] =
+VAR Y = [C_Selected_Climate_Year]
+RETURN
+CALCULATE(MAX(Fact_Climate[Temperature_C]), REMOVEFILTERS(Dim_Year), Calendar[YearNumber] = Y - 1)
+
+MEASURE 'measures_Climate & Agriculture'[C_Max_Temperature_YoY_Pct] =
+DIVIDE(
+    [C_Max_Temperature] - [C_Max_Temperature_Previous_Year],
+    [C_Max_Temperature_Previous_Year]
+)
+
+MEASURE 'measures_Climate & Agriculture'[C_Max_Temperature_YoY_Label] =
+VAR G = [C_Max_Temperature_YoY_Pct]
+RETURN
+IF(ISBLANK(G), "No prior-year comparison",
+   IF(G >= 0, "↑ ", "↓ ") & FORMAT(ABS(G), "0.0%") & " vs " & FORMAT([C_Selected_Climate_Year] - 1, "0"))
+
+MEASURE 'measures_Climate & Agriculture'[C_Min_Temperature_Previous_Year] =
+VAR Y = [C_Selected_Climate_Year]
+RETURN
+CALCULATE(MIN(Fact_Climate[Temperature_C]), REMOVEFILTERS(Dim_Year), Calendar[YearNumber] = Y - 1)
+
+MEASURE 'measures_Climate & Agriculture'[C_Min_Temperature_YoY_Pct] =
+DIVIDE(
+    [C_Min_Temperature] - [C_Min_Temperature_Previous_Year],
+    [C_Min_Temperature_Previous_Year]
+)
+
+MEASURE 'measures_Climate & Agriculture'[C_Min_Temperature_YoY_Label] =
+VAR G = [C_Min_Temperature_YoY_Pct]
+RETURN
+IF(ISBLANK(G), "No prior-year comparison",
+   IF(G >= 0, "↑ ", "↓ ") & FORMAT(ABS(G), "0.0%") & " vs " & FORMAT([C_Selected_Climate_Year] - 1, "0"))
+
+MEASURE 'measures_Climate & Agriculture'[C_Agricultural_Production_Previous_Year] =
+VAR Y = [C_Selected_Crop_Year]
+RETURN
+CALCULATE(
+    SUM(Fact_Crops[Production_t]),
+    REMOVEFILTERS(Dim_Year),
+    Fact_Crops[YearNumber] = Y - 1,
+    Dim_Item[Item_Type] = "Crop"
+)
+
+MEASURE 'measures_Climate & Agriculture'[C_Agricultural_Production_YoY_Pct] =
+DIVIDE(
+    [C_Agricultural_Production] - [C_Agricultural_Production_Previous_Year],
+    [C_Agricultural_Production_Previous_Year]
+)
+
+MEASURE 'measures_Climate & Agriculture'[C_Agricultural_Production_YoY_Label] =
+VAR G = [C_Agricultural_Production_YoY_Pct]
+RETURN
+IF(ISBLANK(G), "No prior-year comparison",
+   IF(G >= 0, "↑ ", "↓ ") & FORMAT(ABS(G), "0.0%") & " vs " & FORMAT([C_Selected_Crop_Year] - 1, "0"))
+
+
+// ======================================================
+// 04. نص "Latest: .... (Climate/Crops)" لكل كارت
+// لاحظ الاختلاف بين المصدرين في النص نفسه، زي الصورة بالظبط
+// ======================================================
+
+MEASURE 'measures_Climate & Agriculture'[C_Temperature_Latest_Label] =
+"Latest: " & FORMAT([C_Selected_Climate_Year], "0") & " (Climate)"
+
+MEASURE 'measures_Climate & Agriculture'[C_Rainfall_Latest_Label] =
+"Latest: " & FORMAT([C_Selected_Climate_Year], "0") & " (Climate)"
+
+MEASURE 'measures_Climate & Agriculture'[C_Max_Temperature_Latest_Label] =
+"Latest: " & FORMAT([C_Selected_Climate_Year], "0") & " (Climate)"
+
+MEASURE 'measures_Climate & Agriculture'[C_Min_Temperature_Latest_Label] =
+"Latest: " & FORMAT([C_Selected_Climate_Year], "0") & " (Climate)"
+
+MEASURE 'measures_Climate & Agriculture'[C_Agricultural_Production_Latest_Label] =
+"Latest: " & FORMAT([C_Selected_Crop_Year], "0") & " (Crops)"
+
+MEASURE 'measures_Climate & Agriculture'[C_Latest_Max_Temp_Year_Label] =
+// لكروت "Latest Max/Min Temperature" الجانبية بجمب شارت Temperature Range
+"(" & FORMAT([C_Selected_Climate_Year], "0") & ")"
+
+
+// ======================================================
+// 05. مقاييس الاتجاه عبر السنين (بدون قفل على سنة واحدة)
+// للشارتات الأربعة: Temperature vs Production، Rainfall vs
+// Production، Annual Rainfall Trend، Temperature Range
+// ======================================================
+
+MEASURE 'measures_Climate & Agriculture'[C_Avg_Temperature_Trend] =
+AVERAGE(Fact_Climate[Temperature_C])
+
+MEASURE 'measures_Climate & Agriculture'[C_Avg_Annual_Rainfall_Trend] =
+AVERAGE(Fact_Climate[Rainfall_mm]) * 12
+
+MEASURE 'measures_Climate & Agriculture'[C_Max_Temperature_Trend] =
+MAX(Fact_Climate[Temperature_C])
+
+MEASURE 'measures_Climate & Agriculture'[C_Min_Temperature_Trend] =
+MIN(Fact_Climate[Temperature_C])
+
+MEASURE 'measures_Climate & Agriculture'[C_Agricultural_Production_Trend] =
+// من Fact_Crops - مربوط بـ Fact_Climate عن طريق Dim_Year
+// المشترك، عشان شارتات "Temperature/Rainfall vs Production"
+// يعرضوا المصدرين مع بعض على نفس المحور الزمني
+CALCULATE(SUM(Fact_Crops[Production_t]), Dim_Item[Item_Type] = "Crop")
+
+
+// ======================================================
+// اختبار سريع قبل Update model
+// ======================================================
+EVALUATE
+ROW(
+    "Avg Temperature", [C_Avg_Temperature],
+    "Avg Annual Rainfall", [C_Avg_Annual_Rainfall],
+    "Max Temperature", [C_Max_Temperature],
+    "Min Temperature", [C_Min_Temperature],
+    "Agricultural Production", [C_Agricultural_Production],
+    "Temperature Latest Label", [C_Temperature_Latest_Label],
+    "Production Latest Label", [C_Agricultural_Production_Latest_Label],
+    "Max Temp YoY Label", [C_Max_Temperature_YoY_Label],
+    "Min Temp YoY Label", [C_Min_Temperature_YoY_Label],
+    "Rainfall YoY Label", [C_Rainfall_YoY_Label]
+)

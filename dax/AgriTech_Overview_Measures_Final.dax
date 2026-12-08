@@ -1,0 +1,957 @@
+/*
+========================================================
+AgriTech | Egypt | Overview
+Measure Table: measures_overview
+========================================================
+اتصحح فيها حاجتين عن النسخة اللي بعتهالي:
+1. Fact_Irrigated[ha1000_Area] -> Fact_Irrigated[Area_1000ha]
+   (الاسم الحقيقي للعمود في الجدول - كان غلط في 4 أماكن)
+2. O_Irrigation_Coverage_Pct بقى بياخد النسبة الجاهزة من المصدر
+   (Share_In_Cropland_pct) بدل ما يحسبها بنفسه بقسمة غلط
+========================================================
+*/
+
+DEFINE
+
+// ======================================================
+// 01. التحكم في السنة (Year Control)
+// ليه القسم ده موجود: عندك 4 جداول حقائق (Fact_Crops,
+// Fact_Irrigated, Fact_Country_Year, Fact_Climate) وكل واحد
+// فيهم ممكن يكون آخر سنة متاحة له مختلفة عن التاني (مثلاً
+// بيانات المحاصيل وصلت 2024 لكن الأسمدة وصلت 2022 بس).
+// القسم ده بيحدد: "لو المستخدم مختار سنة من السلايسر، استخدمها
+// لو فيها بيانات فعلاً، ولو مش مختار حاجة، ورّيله آخر سنة
+// متاحة لكل جدول على حدة" - عشان محدش يشوف كارت فاضي بالغلط.
+// ======================================================
+
+MEASURE 'measures_overview'[O_Selected_Crop_Year] =
+// آخر سنة فيها بيانات محاصيل، أو السنة اللي اختارها المستخدم لو موجودة
+VAR SelectedYear = SELECTEDVALUE(Dim_Year[YearNumber])
+VAR LatestYear =
+    CALCULATE(
+        MAX(Fact_Crops[YearNumber]),
+        REMOVEFILTERS(Dim_Year)
+    )
+RETURN
+COALESCE(SelectedYear, LatestYear)
+
+MEASURE 'measures_overview'[O_Selected_Irrigation_Year] =
+// نفس الفكرة لكن لجدول الري - مع شرط إضافي إن السنة المختارة
+// متكونش بعد آخر سنة بيانات متاحة (عشان لو اختار 2024 وبيانات
+// الري واقفة عند 2022، يرجعله 2022 مش يسيبه فاضي)
+VAR SelectedYear = SELECTEDVALUE(Dim_Year[YearNumber])
+VAR LatestYear =
+    CALCULATE(
+        MAX(Fact_Irrigated[YearNumber]),
+        REMOVEFILTERS(Dim_Year)
+    )
+RETURN
+IF(
+    NOT ISBLANK(SelectedYear) && SelectedYear <= LatestYear,
+    SelectedYear,
+    LatestYear
+)
+
+MEASURE 'measures_overview'[O_Selected_Country_Year] =
+// نفس الفكرة لمؤشرات الدولة (سكان/أسمدة/CO2/أراضي زراعية) - هنا
+// بنتأكد كمان إن فيه صفوف فعلية لمصر في السنة دي بالظبط (مش بس
+// إنها أصغر من آخر سنة) عشان لو فيه فجوة سنة ناقصة وسط البيانات
+VAR SelectedYear = SELECTEDVALUE(Dim_Year[YearNumber])
+VAR LatestYear =
+    CALCULATE(
+        MAX(Fact_Country_Year[YearNumber]),
+        REMOVEFILTERS(Dim_Year),
+        Fact_Country_Year[Country_Code] = "EGY"
+    )
+VAR SelectedYearExists =
+    CALCULATE(
+        COUNTROWS(Fact_Country_Year),
+        REMOVEFILTERS(Dim_Year),
+        Fact_Country_Year[Country_Code] = "EGY",
+        Fact_Country_Year[YearNumber] = SelectedYear
+    )
+RETURN
+IF(
+    NOT ISBLANK(SelectedYear) && SelectedYearExists > 0,
+    SelectedYear,
+    LatestYear
+)
+
+MEASURE 'measures_overview'[O_Selected_Climate_Year] =
+// نفس الفكرة لبيانات المناخ (حرارة/أمطار)
+VAR SelectedYear = SELECTEDVALUE(Dim_Year[YearNumber])
+VAR LatestYear =
+    CALCULATE(
+        MAX(Calendar[YearNumber]),
+        REMOVEFILTERS(Dim_Year)
+    )
+VAR SelectedYearExists =
+    CALCULATE(
+        COUNTROWS(Fact_Climate),
+        REMOVEFILTERS(Dim_Year),
+        Calendar[YearNumber] = SelectedYear
+    )
+RETURN
+IF(
+    NOT ISBLANK(SelectedYear) && SelectedYearExists > 0,
+    SelectedYear,
+    LatestYear
+)
+
+MEASURE 'measures_overview'[O_Latest_Crops_Year] =
+// آخر سنة فيها بيانات محاصيل خالص، بغض النظر عن أي فلتر أو اختيار
+CALCULATE(
+    MAX(Fact_Crops[YearNumber]),
+    REMOVEFILTERS(Dim_Year)
+)
+
+MEASURE 'measures_overview'[O_Latest_Irrigation_Year] =
+// آخر سنة فيها بيانات ري
+CALCULATE(
+    MAX(Fact_Irrigated[YearNumber]),
+    REMOVEFILTERS(Dim_Year)
+)
+
+MEASURE 'measures_overview'[O_Latest_Country_Year] =
+// آخر سنة فيها بيانات سكان/أسمدة/CO2/أراضي لمصر
+CALCULATE(
+    MAX(Fact_Country_Year[YearNumber]),
+    REMOVEFILTERS(Dim_Year),
+    Fact_Country_Year[Country_Code] = "EGY"
+)
+
+MEASURE 'measures_overview'[O_Latest_Climate_Year] =
+// آخر سنة فيها بيانات مناخ
+CALCULATE(
+    MAX(Calendar[YearNumber]),
+    REMOVEFILTERS(Dim_Year)
+)
+
+MEASURE 'measures_overview'[O_Latest_Data_Label] =
+// نص واحد يلخص آخر سنة متاحة لكل مصدر بيانات - مفيد تحطه في
+// أسفل الصفحة عشان توضح للمستخدم إن مش كل الكروت بنفس تاريخ التحديث
+"Crop: " & FORMAT([O_Latest_Crops_Year], "0") &
+" | Irrigation: " & FORMAT([O_Latest_Irrigation_Year], "0") &
+" | Indicators: " & FORMAT([O_Latest_Country_Year], "0") &
+" | Climate: " & FORMAT([O_Latest_Climate_Year], "0")
+
+
+// ======================================================
+// 02. كروت الـ KPI الرئيسية (Main KPI Cards)
+// دي أهم 8 أرقام في الصفحة - كل واحد منهم هيتحط في كارت
+// منفصل أعلى الداشبورد
+// ======================================================
+
+MEASURE 'measures_overview'[O_Total_Production] =
+// إجمالي إنتاج المحاصيل بالطن في السنة المختارة (المحاصيل بس،
+// مش منتجات حيوانية زي اللبن أو البيض - عشان كده فلترنا Item_Type)
+VAR Y = [O_Selected_Crop_Year]
+RETURN
+CALCULATE(
+    SUM(Fact_Crops[Production_t]),
+    Fact_Crops[YearNumber] = Y,
+    Dim_Item[Item_Type] = "Crop"
+)
+
+MEASURE 'measures_overview'[O_Harvested_Area] =
+// إجمالي المساحة اللي اتحصدت بالهكتار - ده "مساحة الحصاد" مش
+// "مساحة الأرض"، يعني لو نفس القطعة اتزرعت مرتين في السنة بتتحسب مرتين
+VAR Y = [O_Selected_Crop_Year]
+RETURN
+CALCULATE(
+    SUM(Fact_Crops[Area_Harvested_ha]),
+    Fact_Crops[YearNumber] = Y,
+    Dim_Item[Item_Type] = "Crop"
+)
+
+MEASURE 'measures_overview'[O_Average_Yield_t_ha] =
+// متوسط الإنتاجية = إجمالي الإنتاج ÷ إجمالي المساحة (طن للهكتار).
+// لاحظ إننا مش عملنا AVERAGE على عمود الإنتاجية الجاهز لكل محصول،
+// لأن كده كل محصول هياخد وزن متساوي في المتوسط حتى لو مساحته صغيرة
+// جدًا مقارنة بمحصول تاني - القسمة دي بتدي "متوسط مرجّح" أدق
+DIVIDE(
+    [O_Total_Production],
+    [O_Harvested_Area]
+)
+
+MEASURE 'measures_overview'[O_Actually_Irrigated_Land] =
+// المساحة اللي اتروت فعليًا بالهكتار (مش بس مجهزة للري، اتروت
+// بالفعل). العمود في المصدر بالألف هكتار، عشان كده ×1000
+VAR Y = [O_Selected_Irrigation_Year]
+RETURN
+CALCULATE(
+    SUM(Fact_Irrigated[Area_1000ha]) * 1000,
+    Fact_Irrigated[YearNumber] = Y,
+    Fact_Irrigated[Irrigation_Type] = "Land area actually irrigated"
+)
+
+MEASURE 'measures_overview'[O_Equipped_Irrigated_Land] =
+// المساحة "المجهزة" للري (بنية تحتية جاهزة) - مش بالضرورة كلها
+// بتتروى فعليًا كل سنة، عشان كده هي مقياس مختلف عن اللي فوق
+VAR Y = [O_Selected_Irrigation_Year]
+RETURN
+CALCULATE(
+    SUM(Fact_Irrigated[Area_1000ha]) * 1000,
+    Fact_Irrigated[YearNumber] = Y,
+    Fact_Irrigated[Irrigation_Type] = "Land area equipped for irrigation"
+)
+
+MEASURE 'measures_overview'[O_Irrigation_Coverage_Pct] =
+// نسبة الري من إجمالي الأرض الزراعية - بناخدها جاهزة من المصدر
+// نفسه (Share_In_Cropland_pct) بدل ما نحسبها إحنا بقسمة مساحة
+// الري على مساحة الحصاد (كانت هتدي رقم غلط لأن مساحة الحصاد
+// بتتكرر لو الأرض اتزرعت أكتر من موسم في نفس السنة)
+VAR Y = [O_Selected_Irrigation_Year]
+RETURN
+CALCULATE(
+    AVERAGE(Fact_Irrigated[Share_In_Cropland_pct]),
+    Fact_Irrigated[YearNumber] = Y,
+    Fact_Irrigated[Irrigation_Type] = "Land area equipped for irrigation"
+)
+
+MEASURE 'measures_overview'[O_Population] =
+// عدد سكان مصر في السنة المختارة (من بيانات البنك الدولي)
+VAR Y = [O_Selected_Country_Year]
+RETURN
+CALCULATE(
+    SUM(Fact_Country_Year[Population]),
+    Fact_Country_Year[YearNumber] = Y,
+    Fact_Country_Year[Country_Code] = "EGY"
+)
+
+MEASURE 'measures_overview'[O_Agricultural_CO2] =
+// انبعاثات غازات الاحتباس الحراري الناتجة عن الزراعة، بوحدة
+// "مليون طن مكافئ ثاني أكسيد الكربون" (Mt CO2e) - اسمها CO2
+// بس فعليًا بتشمل غازات تانية زي الميثان من الماشية
+VAR Y = [O_Selected_Country_Year]
+RETURN
+CALCULATE(
+    SUM(Fact_Country_Year[CO2_Agriculture_Mt]),
+    Fact_Country_Year[YearNumber] = Y,
+    Fact_Country_Year[Country_Code] = "EGY"
+)
+
+MEASURE 'measures_overview'[O_Fertilizer_Use] =
+// متوسط استهلاك الأسمدة لكل هكتار أرض صالحة للزراعة (كجم/هكتار) -
+// مؤشر على كثافة استخدام الكيماويات الزراعية
+VAR Y = [O_Selected_Country_Year]
+RETURN
+CALCULATE(
+    AVERAGE(Fact_Country_Year[Fertilizer_kg_per_ha]),
+    Fact_Country_Year[YearNumber] = Y,
+    Fact_Country_Year[Country_Code] = "EGY"
+)
+
+MEASURE 'measures_overview'[O_Arable_Land_Pct] =
+// نسبة الأرض الصالحة للزراعة من إجمالي مساحة مصر (يابسة) - في
+// مصر النسبة دي صغيرة جدًا (حوالي 3%) لأن أغلب البلد صحراء
+VAR Y = [O_Selected_Country_Year]
+RETURN
+CALCULATE(
+    AVERAGE(Fact_Country_Year[Arable_Land_pct]),
+    Fact_Country_Year[YearNumber] = Y,
+    Fact_Country_Year[Country_Code] = "EGY"
+)
+
+
+// ======================================================
+// 03. اتجاه الإنتاج عبر السنين + التغيّر السنوي (Trend + YoY)
+// القسم ده مختلف عن اللي فوق: مفيهوش فلتر على سنة معينة، عشان
+// يستخدم في شارت خطي بيعرض كل السنين مع بعض (كل نقطة في
+// الشارت بتاخد السنة بتاعتها تلقائي من الفلتر البصري نفسه)
+// ======================================================
+
+MEASURE 'measures_overview'[O_Production_Trend] =
+// نفس O_Total_Production بس من غير قفل على سنة معينة - يتسحب
+// في شارت خطي فيعرض كل سنة بقيمتها تلقائيًا
+CALCULATE(
+    SUM(Fact_Crops[Production_t]),
+    Dim_Item[Item_Type] = "Crop"
+)
+
+MEASURE 'measures_overview'[O_Harvested_Area_Trend] =
+// نفس فكرة اللي فوق بس للمساحة المحصودة
+CALCULATE(
+    SUM(Fact_Crops[Area_Harvested_ha]),
+    Dim_Item[Item_Type] = "Crop"
+)
+
+MEASURE 'measures_overview'[O_Average_Yield_Trend_t_ha] =
+// متوسط الإنتاجية عبر السنين (لشارت الاتجاه)
+DIVIDE(
+    [O_Production_Trend],
+    [O_Harvested_Area_Trend]
+)
+
+MEASURE 'measures_overview'[O_Production_Previous_Year] =
+// إنتاج السنة اللي قبل السنة المختارة - بيتحسب عشان نقارن بيه
+VAR Y = [O_Selected_Crop_Year]
+RETURN
+CALCULATE(
+    SUM(Fact_Crops[Production_t]),
+    REMOVEFILTERS(Dim_Year),
+    Fact_Crops[YearNumber] = Y - 1,
+    Dim_Item[Item_Type] = "Crop"
+)
+
+MEASURE 'measures_overview'[O_Production_YoY_Change] =
+// الفرق المطلق في الإنتاج عن السنة اللي فاتت (بالطن، ممكن يكون سالب)
+[O_Total_Production] - [O_Production_Previous_Year]
+
+MEASURE 'measures_overview'[O_Production_YoY_Pct] =
+// نسبة التغيّر في الإنتاج عن السنة اللي فاتت (الأهم للعرض في الكارت)
+DIVIDE(
+    [O_Production_YoY_Change],
+    [O_Production_Previous_Year]
+)
+
+MEASURE 'measures_overview'[O_Area_Previous_Year] =
+// نفس فكرة Production_Previous_Year بس للمساحة
+VAR Y = [O_Selected_Crop_Year]
+RETURN
+CALCULATE(
+    SUM(Fact_Crops[Area_Harvested_ha]),
+    REMOVEFILTERS(Dim_Year),
+    Fact_Crops[YearNumber] = Y - 1,
+    Dim_Item[Item_Type] = "Crop"
+)
+
+MEASURE 'measures_overview'[O_Area_YoY_Change] =
+[O_Harvested_Area] - [O_Area_Previous_Year]
+
+MEASURE 'measures_overview'[O_Area_YoY_Pct] =
+// نسبة التغيّر في المساحة المحصودة عن السنة اللي فاتت
+DIVIDE(
+    [O_Area_YoY_Change],
+    [O_Area_Previous_Year]
+)
+
+MEASURE 'measures_overview'[O_Yield_Previous_Year_t_ha] =
+// إنتاجية السنة اللي فاتت (محسوبة من إنتاج ومساحة السنة اللي فاتت)
+DIVIDE(
+    [O_Production_Previous_Year],
+    [O_Area_Previous_Year]
+)
+
+MEASURE 'measures_overview'[O_Yield_YoY_Change_t_ha] =
+[O_Average_Yield_t_ha] - [O_Yield_Previous_Year_t_ha]
+
+MEASURE 'measures_overview'[O_Yield_YoY_Pct] =
+// نسبة التغيّر في الإنتاجية عن السنة اللي فاتت
+DIVIDE(
+    [O_Yield_YoY_Change_t_ha],
+    [O_Yield_Previous_Year_t_ha]
+)
+
+
+// ======================================================
+// 04. أكتر المحاصيل إنتاجًا (Top Crops)
+// القسم ده بيحسب تلقائيًا إيه أكتر محصول بالإنتاج في السنة
+// المختارة - مفيش حاجة متفقة مسبقًا (زي "القمح دايمًا الأول")،
+// الحساب بيتغير تلقائي لو غيّرت السنة
+// ======================================================
+
+MEASURE 'measures_overview'[O_Crop_Production] =
+// إنتاج المحاصيل - بتستخدم غالبًا مع فلتر بصري على محصول معين
+// (مثلاً لو حطيتها في شارت وفلترته على "قمح" بس)
+CALCULATE(
+    SUM(Fact_Crops[Production_t]),
+    Dim_Item[Item_Type] = "Crop"
+)
+
+MEASURE 'measures_overview'[O_Crop_Harvested_Area] =
+CALCULATE(
+    SUM(Fact_Crops[Area_Harvested_ha]),
+    Dim_Item[Item_Type] = "Crop"
+)
+
+MEASURE 'measures_overview'[O_Crop_Yield_t_ha] =
+// إنتاجية المحصول المفلتر (إنتاجه ÷ مساحته)
+DIVIDE(
+    [O_Crop_Production],
+    [O_Crop_Harvested_Area]
+)
+
+MEASURE 'measures_overview'[O_Top_Crop] =
+// اسم المحصول صاحب أعلى إنتاج في السنة المختارة - بيعمل ده
+// بإنه يحسب إنتاج كل محصول لوحده، يرتبهم تنازليًا، وياخد الأول
+VAR Y = [O_Selected_Crop_Year]
+VAR CropTable =
+    TOPN(
+        1,
+        ADDCOLUMNS(
+            FILTER(
+                ALL(Dim_Item[Item], Dim_Item[Item_Type]),
+                Dim_Item[Item_Type] = "Crop"
+            ),
+            "__Production",
+                CALCULATE(
+                    SUM(Fact_Crops[Production_t]),
+                    REMOVEFILTERS(Dim_Year),
+                    Fact_Crops[YearNumber] = Y
+                )
+        ),
+        [__Production], DESC,
+        Dim_Item[Item], ASC
+    )
+RETURN
+CONCATENATEX(
+    CropTable,
+    Dim_Item[Item],
+    ", "
+)
+
+MEASURE 'measures_overview'[O_Top_Crop_Production] =
+// كمية إنتاج أكبر محصول (نفس الحساب اللي فوق بس بيرجع الرقم مش الاسم)
+VAR Y = [O_Selected_Crop_Year]
+VAR CropTable =
+    TOPN(
+        1,
+        ADDCOLUMNS(
+            FILTER(
+                ALL(Dim_Item[Item], Dim_Item[Item_Type]),
+                Dim_Item[Item_Type] = "Crop"
+            ),
+            "__Production",
+                CALCULATE(
+                    SUM(Fact_Crops[Production_t]),
+                    REMOVEFILTERS(Dim_Year),
+                    Fact_Crops[YearNumber] = Y
+                )
+        ),
+        [__Production], DESC,
+        Dim_Item[Item], ASC
+    )
+RETURN
+MAXX(
+    CropTable,
+    [__Production]
+)
+
+MEASURE 'measures_overview'[O_Top_Crop_Area] =
+// مساحة أكبر محصول (بالمساحة المحصودة)
+VAR Y = [O_Selected_Crop_Year]
+VAR CropTable =
+    TOPN(
+        1,
+        ADDCOLUMNS(
+            FILTER(
+                ALL(Dim_Item[Item], Dim_Item[Item_Type]),
+                Dim_Item[Item_Type] = "Crop"
+            ),
+            "__Area",
+                CALCULATE(
+                    SUM(Fact_Crops[Area_Harvested_ha]),
+                    REMOVEFILTERS(Dim_Year),
+                    Fact_Crops[YearNumber] = Y
+                )
+        ),
+        [__Area], DESC,
+        Dim_Item[Item], ASC
+    )
+RETURN
+MAXX(
+    CropTable,
+    [__Area]
+)
+
+MEASURE 'measures_overview'[O_Top_Crop_Yield_t_ha] =
+// إنتاجية أكبر محصول
+DIVIDE(
+    [O_Top_Crop_Production],
+    [O_Top_Crop_Area]
+)
+
+
+// ======================================================
+// 05. القمح والأمن الغذائي (Wheat / Food Security)
+// القمح بالذات مهم لأنه السلعة الأساسية في غذاء المصريين
+// (العيش)، فبناخده كمؤشر منفصل للأمن الغذائي
+// ======================================================
+
+MEASURE 'measures_overview'[O_Wheat_Production] =
+// إنتاج القمح بس (فلترنا العمود Item مباشرة على "Wheat")
+VAR Y = [O_Selected_Crop_Year]
+RETURN
+CALCULATE(
+    SUM(Fact_Crops[Production_t]),
+    REMOVEFILTERS(Dim_Year),
+    Fact_Crops[YearNumber] = Y,
+    Dim_Item[Item] = "Wheat"
+)
+
+MEASURE 'measures_overview'[O_Wheat_Production_Previous_Year] =
+VAR Y = [O_Selected_Crop_Year]
+RETURN
+CALCULATE(
+    SUM(Fact_Crops[Production_t]),
+    REMOVEFILTERS(Dim_Year),
+    Fact_Crops[YearNumber] = Y - 1,
+    Dim_Item[Item] = "Wheat"
+)
+
+MEASURE 'measures_overview'[O_Wheat_YoY_Pct] =
+// نسبة تغيّر إنتاج القمح عن السنة اللي فاتت
+DIVIDE(
+    [O_Wheat_Production] - [O_Wheat_Production_Previous_Year],
+    [O_Wheat_Production_Previous_Year]
+)
+
+MEASURE 'measures_overview'[O_Wheat_Production_Per_Person_kg] =
+// نصيب الفرد من إنتاج القمح بالكيلوجرام - مؤشر مباشر على
+// الأمن الغذائي (لو الرقم بينزل مع إن السكان بيزيدوا، معناه
+// الاكتفاء الذاتي من القمح بيقل)
+DIVIDE(
+    [O_Wheat_Production] * 1000,
+    [O_Population]
+)
+
+
+// ======================================================
+// 06. لمحة المناخ (Climate Snapshot)
+// منهجية الحساب: المطر السنوي = متوسط المطر الشهري × 12
+// (الطريقة دي صح رياضيًا هنا لأن كل نقطة جغرافية عندها بالظبط
+// 12 قيمة شهرية في السنة، فمفيش بيانات ناقصة بتلخبط الحساب)
+// ======================================================
+
+MEASURE 'measures_overview'[O_Avg_Temperature] =
+// متوسط درجة الحرارة في مصر (عبر كل نقاط الرصد الجغرافية والشهور)
+VAR Y = [O_Selected_Climate_Year]
+RETURN
+CALCULATE(
+    AVERAGE(Fact_Climate[Temperature_C]),
+    REMOVEFILTERS(Dim_Year),
+    Calendar[YearNumber] = Y
+)
+
+MEASURE 'measures_overview'[O_Avg_Annual_Rainfall] =
+// إجمالي الأمطار السنوي التقريبي (مم) - متوسط الشهر × 12
+VAR Y = [O_Selected_Climate_Year]
+RETURN
+CALCULATE(
+    AVERAGE(Fact_Climate[Rainfall_mm]) * 12,
+    REMOVEFILTERS(Dim_Year),
+    Calendar[YearNumber] = Y
+)
+
+MEASURE 'measures_overview'[O_Max_Temperature] =
+// أعلى درجة حرارة اتسجلت في أي شهر وأي نقطة خلال السنة
+VAR Y = [O_Selected_Climate_Year]
+RETURN
+CALCULATE(
+    MAX(Fact_Climate[Temperature_C]),
+    REMOVEFILTERS(Dim_Year),
+    Calendar[YearNumber] = Y
+)
+
+MEASURE 'measures_overview'[O_Min_Temperature] =
+// أقل درجة حرارة اتسجلت
+VAR Y = [O_Selected_Climate_Year]
+RETURN
+CALCULATE(
+    MIN(Fact_Climate[Temperature_C]),
+    REMOVEFILTERS(Dim_Year),
+    Calendar[YearNumber] = Y
+)
+
+MEASURE 'measures_overview'[O_Temperature_Previous_Year] =
+VAR Y = [O_Selected_Climate_Year]
+RETURN
+CALCULATE(
+    AVERAGE(Fact_Climate[Temperature_C]),
+    REMOVEFILTERS(Dim_Year),
+    Calendar[YearNumber] = Y - 1
+)
+
+MEASURE 'measures_overview'[O_Temperature_YoY_Change] =
+[O_Avg_Temperature] - [O_Temperature_Previous_Year]
+
+MEASURE 'measures_overview'[O_Temperature_YoY_Pct] =
+// نسبة تغيّر متوسط الحرارة عن السنة اللي فاتت (مؤشر احترار)
+DIVIDE(
+    [O_Temperature_YoY_Change],
+    [O_Temperature_Previous_Year]
+)
+
+MEASURE 'measures_overview'[O_Rainfall_Previous_Year] =
+VAR Y = [O_Selected_Climate_Year]
+RETURN
+CALCULATE(
+    AVERAGE(Fact_Climate[Rainfall_mm]) * 12,
+    REMOVEFILTERS(Dim_Year),
+    Calendar[YearNumber] = Y - 1
+)
+
+MEASURE 'measures_overview'[O_Rainfall_YoY_Change] =
+[O_Avg_Annual_Rainfall] - [O_Rainfall_Previous_Year]
+
+MEASURE 'measures_overview'[O_Rainfall_YoY_Pct] =
+// نسبة تغيّر الأمطار عن السنة اللي فاتت
+DIVIDE(
+    [O_Rainfall_YoY_Change],
+    [O_Rainfall_Previous_Year]
+)
+
+
+// ======================================================
+// 07. الاستدامة ومؤشرات الدولة (Sustainability / Country Indicators)
+// كل الـ YoY هنا بتقارن مؤشرات مصر الاقتصادية/البيئية بالسنة اللي فاتت
+// ======================================================
+
+MEASURE 'measures_overview'[O_Population_Previous_Year] =
+VAR Y = [O_Selected_Country_Year]
+RETURN
+CALCULATE(
+    SUM(Fact_Country_Year[Population]),
+    REMOVEFILTERS(Dim_Year),
+    Fact_Country_Year[YearNumber] = Y - 1,
+    Fact_Country_Year[Country_Code] = "EGY"
+)
+
+MEASURE 'measures_overview'[O_Population_YoY_Pct] =
+// معدل نمو السكان عن السنة اللي فاتت
+DIVIDE(
+    [O_Population] - [O_Population_Previous_Year],
+    [O_Population_Previous_Year]
+)
+
+MEASURE 'measures_overview'[O_CO2_Previous_Year] =
+VAR Y = [O_Selected_Country_Year]
+RETURN
+CALCULATE(
+    SUM(Fact_Country_Year[CO2_Agriculture_Mt]),
+    REMOVEFILTERS(Dim_Year),
+    Fact_Country_Year[YearNumber] = Y - 1,
+    Fact_Country_Year[Country_Code] = "EGY"
+)
+
+MEASURE 'measures_overview'[O_CO2_YoY_Pct] =
+// نسبة تغيّر انبعاثات الزراعة عن السنة اللي فاتت
+DIVIDE(
+    [O_Agricultural_CO2] - [O_CO2_Previous_Year],
+    [O_CO2_Previous_Year]
+)
+
+MEASURE 'measures_overview'[O_Fertilizer_Previous_Year] =
+VAR Y = [O_Selected_Country_Year]
+RETURN
+CALCULATE(
+    AVERAGE(Fact_Country_Year[Fertilizer_kg_per_ha]),
+    REMOVEFILTERS(Dim_Year),
+    Fact_Country_Year[YearNumber] = Y - 1,
+    Fact_Country_Year[Country_Code] = "EGY"
+)
+
+MEASURE 'measures_overview'[O_Fertilizer_YoY_Pct] =
+// نسبة تغيّر استهلاك الأسمدة عن السنة اللي فاتت
+DIVIDE(
+    [O_Fertilizer_Use] - [O_Fertilizer_Previous_Year],
+    [O_Fertilizer_Previous_Year]
+)
+
+MEASURE 'measures_overview'[O_Arable_Land_Previous_Year] =
+VAR Y = [O_Selected_Country_Year]
+RETURN
+CALCULATE(
+    AVERAGE(Fact_Country_Year[Arable_Land_pct]),
+    REMOVEFILTERS(Dim_Year),
+    Fact_Country_Year[YearNumber] = Y - 1,
+    Fact_Country_Year[Country_Code] = "EGY"
+)
+
+MEASURE 'measures_overview'[O_Arable_Land_YoY_Pct] =
+// نسبة تغيّر حجم الأرض الزراعية عن السنة اللي فاتت
+DIVIDE(
+    [O_Arable_Land_Pct] - [O_Arable_Land_Previous_Year],
+    [O_Arable_Land_Previous_Year]
+)
+
+
+// ======================================================
+// 08. مقارنات الري (Irrigation Comparisons)
+// ======================================================
+
+MEASURE 'measures_overview'[O_Irrigation_Previous_Year] =
+VAR Y = [O_Selected_Irrigation_Year]
+RETURN
+CALCULATE(
+    SUM(Fact_Irrigated[Area_1000ha]) * 1000,
+    REMOVEFILTERS(Dim_Year),
+    Fact_Irrigated[YearNumber] = Y - 1,
+    Fact_Irrigated[Irrigation_Type] = "Land area actually irrigated"
+)
+
+MEASURE 'measures_overview'[O_Irrigation_YoY_Pct] =
+// نسبة تغيّر المساحة المروية فعليًا عن السنة اللي فاتت
+DIVIDE(
+    [O_Actually_Irrigated_Land] - [O_Irrigation_Previous_Year],
+    [O_Irrigation_Previous_Year]
+)
+
+MEASURE 'measures_overview'[O_Equipped_Irrigation_Previous_Year] =
+VAR Y = [O_Selected_Irrigation_Year]
+RETURN
+CALCULATE(
+    SUM(Fact_Irrigated[Area_1000ha]) * 1000,
+    REMOVEFILTERS(Dim_Year),
+    Fact_Irrigated[YearNumber] = Y - 1,
+    Fact_Irrigated[Irrigation_Type] = "Land area equipped for irrigation"
+)
+
+MEASURE 'measures_overview'[O_Equipped_Irrigation_YoY_Pct] =
+// نسبة تغيّر المساحة "المجهزة" للري عن السنة اللي فاتت
+DIVIDE(
+    [O_Equipped_Irrigated_Land] - [O_Equipped_Irrigation_Previous_Year],
+    [O_Equipped_Irrigation_Previous_Year]
+)
+
+
+// ======================================================
+// 09. نصوص وحالة ديناميكية (Dynamic Text / Status)
+// القسم ده مش أرقام - بيحوّل الأرقام لجملة عربي/إنجليزي
+// جاهزة تتحط في كارت نصي مباشرة، بدل ما المستخدم يفسّر الرقم بنفسه
+// ======================================================
+
+MEASURE 'measures_overview'[O_Production_Status] =
+// توصيف نصي لحالة الإنتاج بناءً على نسبة التغيّر
+VAR G = [O_Production_YoY_Pct]
+RETURN
+SWITCH(
+    TRUE(),
+    ISBLANK(G), "No comparison available",
+    G > 0.05, "Strong growth",
+    G > 0, "Growth",
+    G < -0.05, "Decline",
+    "Stable"
+)
+
+MEASURE 'measures_overview'[O_Water_Status] =
+// توصيف نصي لحالة الري
+VAR G = [O_Irrigation_YoY_Pct]
+RETURN
+SWITCH(
+    TRUE(),
+    ISBLANK(G), "No comparison available",
+    G > 0.05, "Irrigation expanded",
+    G > 0, "Slight increase",
+    G < -0.05, "Irrigation declined",
+    "Stable"
+)
+
+MEASURE 'measures_overview'[O_Climate_Status] =
+// توصيف نصي بيجمع الحرارة والأمطار مع بعض في جملة واحدة
+VAR T = [O_Temperature_YoY_Pct]
+VAR R = [O_Rainfall_YoY_Pct]
+RETURN
+SWITCH(
+    TRUE(),
+    ISBLANK(T) || ISBLANK(R), "Limited comparison",
+    T > 0.02 && R < -0.05, "Warmer and drier",
+    T > 0.02, "Warming trend",
+    R < -0.05, "Lower rainfall",
+    "Relatively stable"
+)
+
+MEASURE 'measures_overview'[O_Sustainability_Status] =
+// توصيف نصي للاستدامة بناءً على الانبعاثات والأسمدة مع بعض
+VAR C = [O_CO2_YoY_Pct]
+VAR F = [O_Fertilizer_YoY_Pct]
+RETURN
+SWITCH(
+    TRUE(),
+    ISBLANK(C) || ISBLANK(F), "Limited comparison",
+    C > 0 && F > 0, "Higher emissions and fertilizer use",
+    C > 0, "Higher agricultural emissions",
+    F > 0, "Higher fertilizer use",
+    "Improving / stable"
+)
+
+MEASURE 'measures_overview'[O_Production_YoY_Label] =
+// جملة جاهزة زي "↑ 6.2% vs 2023" تتحط تحت كارت الإنتاج مباشرة
+VAR G = [O_Production_YoY_Pct]
+RETURN
+IF(
+    ISBLANK(G),
+    "No prior-year comparison",
+    IF(G >= 0, "↑ ", "↓ ") &
+    FORMAT(ABS(G), "0.0%") &
+    " vs " &
+    FORMAT([O_Selected_Crop_Year] - 1, "0")
+)
+
+MEASURE 'measures_overview'[O_Area_YoY_Label] =
+VAR G = [O_Area_YoY_Pct]
+RETURN
+IF(
+    ISBLANK(G),
+    "No prior-year comparison",
+    IF(G >= 0, "↑ ", "↓ ") &
+    FORMAT(ABS(G), "0.0%") &
+    " vs " &
+    FORMAT([O_Selected_Crop_Year] - 1, "0")
+)
+
+MEASURE 'measures_overview'[O_Irrigation_YoY_Label] =
+VAR G = [O_Irrigation_YoY_Pct]
+RETURN
+IF(
+    ISBLANK(G),
+    "No prior-year comparison",
+    IF(G >= 0, "↑ ", "↓ ") &
+    FORMAT(ABS(G), "0.0%") &
+    " vs " &
+    FORMAT([O_Selected_Irrigation_Year] - 1, "0")
+)
+
+MEASURE 'measures_overview'[O_CO2_YoY_Label] =
+VAR G = [O_CO2_YoY_Pct]
+RETURN
+IF(
+    ISBLANK(G),
+    "No prior-year comparison",
+    IF(G >= 0, "↑ ", "↓ ") &
+    FORMAT(ABS(G), "0.0%") &
+    " vs " &
+    FORMAT([O_Selected_Country_Year] - 1, "0")
+)
+
+MEASURE 'measures_overview'[O_Fertilizer_YoY_Label] =
+VAR G = [O_Fertilizer_YoY_Pct]
+RETURN
+IF(
+    ISBLANK(G),
+    "No prior-year comparison",
+    IF(G >= 0, "↑ ", "↓ ") &
+    FORMAT(ABS(G), "0.0%") &
+    " vs " &
+    FORMAT([O_Selected_Country_Year] - 1, "0")
+)
+
+MEASURE 'measures_overview'[O_Arable_Land_YoY_Label] =
+VAR G = [O_Arable_Land_YoY_Pct]
+RETURN
+IF(
+    ISBLANK(G),
+    "No prior-year comparison",
+    IF(G >= 0, "↑ ", "↓ ") &
+    FORMAT(ABS(G), "0.0%") &
+    " vs " &
+    FORMAT([O_Selected_Country_Year] - 1, "0")
+)
+
+MEASURE 'measures_overview'[O_Temperature_YoY_Label] =
+VAR G = [O_Temperature_YoY_Pct]
+RETURN
+IF(
+    ISBLANK(G),
+    "No prior-year comparison",
+    IF(G >= 0, "↑ ", "↓ ") &
+    FORMAT(ABS(G), "0.0%") &
+    " vs " &
+    FORMAT([O_Selected_Climate_Year] - 1, "0")
+)
+
+MEASURE 'measures_overview'[O_Rainfall_YoY_Label] =
+VAR G = [O_Rainfall_YoY_Pct]
+RETURN
+IF(
+    ISBLANK(G),
+    "No prior-year comparison",
+    IF(G >= 0, "↑ ", "↓ ") &
+    FORMAT(ABS(G), "0.0%") &
+    " vs " &
+    FORMAT([O_Selected_Climate_Year] - 1, "0")
+)
+
+MEASURE 'measures_overview'[O_System_Summary] =
+// جملة واحدة شاملة تلخص حالة الزراعة في مصر كلها - مفيدة كعنوان
+// فرعي أعلى الصفحة
+"Egypt agriculture: " &
+[O_Production_Status] &
+" in production, " &
+[O_Water_Status] &
+" in irrigation, with " &
+[O_Climate_Status] &
+" climate conditions."
+
+
+// ======================================================
+// 10. مقاييس آمنة للخريطة (Map-Safe Climate Measures)
+// دي بتشتغل كويس مع فيجوال الخريطة لأن Dim_Location مرتبط
+// مباشرة بـ Fact_Climate (من غير قفل على سنة معينة، عشان
+// الخريطة بتعرض كل نقطة جغرافية في نفس الوقت)
+// ======================================================
+
+MEASURE 'measures_overview'[O_Map_Avg_Temperature] =
+// متوسط الحرارة لكل نقطة على الخريطة
+AVERAGE(Fact_Climate[Temperature_C])
+
+MEASURE 'measures_overview'[O_Map_Avg_Rainfall] =
+// متوسط الأمطار لكل نقطة على الخريطة
+AVERAGE(Fact_Climate[Rainfall_mm])
+
+MEASURE 'measures_overview'[O_Map_Location_Count] =
+// عدد نقاط الرصد الجغرافية المعروضة على الخريطة
+DISTINCTCOUNT(Dim_Location[Location_ID])
+
+
+// ======================================================
+// 11. مساعدات عرض النصوص في كروت الصفحة (Display Helpers)
+// دي مش أرقام خام، دي نفس الأرقام اللي فوق لكن متنسقة كنص
+// جاهز للعرض المباشر (مليون/ألف/وحدة) عشان تحطها في الكارت
+// على طول من غير ما تنسقها يدوي في خصائص الفيجوال
+// ======================================================
+
+MEASURE 'measures_overview'[O_Production_Card_Label] =
+// الإنتاج بصيغة "124.8M" بدل الرقم الكامل
+FORMAT([O_Total_Production] / 1000000, "0.0") & "M"
+
+MEASURE 'measures_overview'[O_Harvested_Area_Card_Label] =
+FORMAT([O_Harvested_Area] / 1000000, "0.0") & "M"
+
+MEASURE 'measures_overview'[O_Yield_Card_Label] =
+FORMAT([O_Average_Yield_t_ha], "0.0") & " t/ha"
+
+MEASURE 'measures_overview'[O_Irrigated_Card_Label] =
+FORMAT([O_Actually_Irrigated_Land] / 1000000, "0.0") & "M"
+
+MEASURE 'measures_overview'[O_Population_Card_Label] =
+FORMAT([O_Population] / 1000000, "0.0") & "M"
+
+MEASURE 'measures_overview'[O_CO2_Card_Label] =
+FORMAT([O_Agricultural_CO2], "0.0") & " Mt"
+
+MEASURE 'measures_overview'[O_Fertilizer_Card_Label] =
+FORMAT([O_Fertilizer_Use] / 1000, "0.0") & "K kg/ha"
+
+MEASURE 'measures_overview'[O_Arable_Land_Card_Label] =
+FORMAT([O_Arable_Land_Pct], "0.0") & "%"
+
+MEASURE 'measures_overview'[O_Climate_Temp_Label] =
+FORMAT([O_Avg_Temperature], "0.0") & " °C"
+
+MEASURE 'measures_overview'[O_Climate_Rain_Label] =
+FORMAT([O_Avg_Annual_Rainfall], "0.0") & " mm"
+
+
+// ======================================================
+// اختبار سريع: شغّل الجزء ده (EVALUATE) في DAX query view
+// عشان تتأكد إن كل القيم بترجع أرقام منطقية قبل ما تضغط
+// "Update model" وتعتمد الـ Measures دي في الموديل فعليًا
+// ======================================================
+EVALUATE
+ROW(
+    "Total Production", [O_Total_Production],
+    "Harvested Area", [O_Harvested_Area],
+    "Average Yield", [O_Average_Yield_t_ha],
+    "Actually Irrigated Land", [O_Actually_Irrigated_Land],
+    "Irrigation Coverage %", [O_Irrigation_Coverage_Pct],
+    "Population", [O_Population],
+    "Agricultural CO2", [O_Agricultural_CO2],
+    "Fertilizer Use", [O_Fertilizer_Use],
+    "Arable Land %", [O_Arable_Land_Pct],
+    "Top Crop", [O_Top_Crop],
+    "Top Crop Production", [O_Top_Crop_Production],
+    "Avg Temperature", [O_Avg_Temperature],
+    "Annual Rainfall", [O_Avg_Annual_Rainfall]
+)

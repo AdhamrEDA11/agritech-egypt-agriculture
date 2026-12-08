@@ -1,0 +1,210 @@
+/*
+========================================================
+AgriTech | Egypt | Soil & Natural Resources
+Measure Table: 'measures_soil'
+البادئة So_ (عشان Sustainability واخدة Su_ والاتنين بيبدأوا بـ S)
+========================================================
+قبل ما تشغّل الملف:
+1. لازم جدول measures_soil يكون موجود في الموديل (Enter Data
+   بجدول فاضي) زي باقي جداول الـ measures.
+2. أسماء الخصائص (Property) اللي في الكود هي اللي ظاهرة عندك في
+   جدول الصفحة: Organic Carbon / Organic Nitrogen / Organic
+   Potassium / Soil pH (raw scale) / Soil Texture Class.
+   ملحوظة: ملف الـ CSV اللي في الـ zip فيه الأسماء دي بالعربي،
+   يعني إنت غيّرتها لإنجليزي في الموديل. لو أي اسم مختلف حتى
+   بمسافة، الـ Measure هترجع فاضية من غير أي Error. عشان كده
+   آخر اختبار (EVALUATE) بيطبعلك الأسماء الحقيقية الموجودة في
+   الموديل - قارنها بالكود قبل Update model.
+
+طبيعة الصفحة دي:
+- بيانات التربة ملخص إحصائي ثابت لمصر كلها (مفيهاش سنة ولا
+  موقع)، فكروت التربة مش بتتأثر بأي سلايسر، ومفيش YoY ليها.
+- كروت/شارتات الموارد الطبيعية (أراضي، ري، أمطار، أسمدة) بتتقري
+  من الجداول السنوية العادية.
+========================================================
+*/
+
+DEFINE
+
+// ======================================================
+// 01. كروت التربة (القيم المتوسطة)
+// كل خاصية ليها صف واحد بس في Dim_Soil_Properties، فاستخدمنا
+// AVERAGE على عمود Mean مفلتر على اسم الخاصية.
+// الوحدات مش موثقة في ملفات المصدر - اعتبر الأرقام دي مقارنة
+// نسبية مش قيم مطلقة بوحدة معروفة
+// ======================================================
+
+MEASURE 'measures_soil'[So_Organic_Carbon_Mean] =
+// الكربون العضوي: مؤشر على كمية المادة العضوية في التربة، وبالتالي
+// خصوبتها وقدرتها على الاحتفاظ بالمياه والمغذيات. الأرقام
+// العالية = تربة أغنى عمومًا.
+// تنسيق مقترح للكارت: رقمين عشريين (21.25)
+CALCULATE(
+    AVERAGE(Dim_Soil_Properties[Mean]),
+    Dim_Soil_Properties[Property] = "Organic Carbon"
+)
+
+MEASURE 'measures_soil'[So_Organic_Nitrogen_Mean] =
+// النيتروجين العضوي: عنصر أساسي لنمو النبات (الأوراق والنمو
+// الخضري). تنسيق مقترح: رقمين عشريين (0.79)
+CALCULATE(
+    AVERAGE(Dim_Soil_Properties[Mean]),
+    Dim_Soil_Properties[Property] = "Organic Nitrogen"
+)
+
+MEASURE 'measures_soil'[So_Organic_Potassium_Mean] =
+// البوتاسيوم العضوي: بيقوّي النبات ويحسّن جودة الثمار ومقاومة
+// الجفاف والأمراض. تنسيق مقترح: رقمين عشريين (1.04)
+CALCULATE(
+    AVERAGE(Dim_Soil_Properties[Mean]),
+    Dim_Soil_Properties[Property] = "Organic Potassium"
+)
+
+MEASURE 'measures_soil'[So_Soil_pH_Mean] =
+// حموضة التربة. القيمة الخام في الملف 72.82 وده مستحيل على مقياس
+// pH (من 0 لـ 14)، فهي متخزنة مضروبة × 10 (SoilGrids بيخزّن pH
+// بالشكل ده)، عشان كده بنقسم على 10 = 7.28.
+// فهم الرقم: 7 = متعادل، أقل من 7 = حمضية، أكتر من 7 = قلوية.
+// 7.3 يعني قلوية خفيفة. القسمة على 10 افتراض منطقي، تأكد منه
+// من مصدر الملفات لو هتستخدم الرقم في تقرير رسمي
+DIVIDE(
+    CALCULATE(
+        AVERAGE(Dim_Soil_Properties[Mean]),
+        Dim_Soil_Properties[Property] = "Soil pH (raw scale)"
+    ),
+    10
+)
+
+MEASURE 'measures_soil'[So_Soil_Texture_Mean] =
+// قوام التربة: رقم الفئة (من 1 لـ 9) بيمثل نوع التربة (رملية،
+// طينية، غرينية...). ده كود فئات مش قياس حقيقي، فمتوسطه (5.35)
+// مجرد مؤشر تقريبي ومالوش معنى حرفي. معنى كل رقم مش موثق في الملف.
+// تنسيق مقترح: رقمين عشريين (5.35)
+CALCULATE(
+    AVERAGE(Dim_Soil_Properties[Mean]),
+    Dim_Soil_Properties[Property] = "Soil Texture Class"
+)
+
+
+// ======================================================
+// 02. جدول "Soil Properties (summary statistics)"
+// بنستخدم SELECTEDVALUE عشان كل صف (Property) ياخد قيمته هو،
+// وصف الإجمالي (Total) لو ظهر يبقى فاضي بدل ما يعرض رقم
+// ملوش معنى (أعلى قيمة من الكل مثلاً).
+// ملحوظة: هنا pH بيظهر خام (72.82) زي الجدول عندك - مفيش قسمة
+// على 10 في الجدول
+// ======================================================
+
+MEASURE 'measures_soil'[So_Mean] =
+// المتوسط للخاصية في الصف
+SELECTEDVALUE(Dim_Soil_Properties[Mean])
+
+MEASURE 'measures_soil'[So_Min] =
+// أقل قيمة اتسجلت للخاصية
+SELECTEDVALUE(Dim_Soil_Properties[Min])
+
+MEASURE 'measures_soil'[So_Max] =
+// أعلى قيمة اتسجلت للخاصية
+SELECTEDVALUE(Dim_Soil_Properties[Max])
+
+MEASURE 'measures_soil'[So_Std] =
+// الانحراف المعياري: بيقيس التشتت. رقم كبير بالنسبة للمتوسط
+// معناه إن الخاصية بتختلف جدًا من مكان لمكان في مصر (الكربون
+// مثلاً: متوسط 21 وانحراف 16 = تفاوت كبير)
+SELECTEDVALUE(Dim_Soil_Properties[Std])
+
+
+// ======================================================
+// 03. كارت Arable Land (آخر قيمة)
+// الكارت مكتوب تحته "latest" يعني آخر سنة فيها رقم حقيقي مش
+// آخر سنة في الجدول: سنة 2024 موجودة في Fact_Country_Year
+// (بسبب بيانات السكان) لكن عمود الأراضي الزراعية فاضي فيها،
+// فبندوّر على آخر سنة القيمة فيها مش NULL (= 2023)
+// ======================================================
+
+MEASURE 'measures_soil'[So_Latest_Arable_Land_Year] =
+CALCULATE(
+    MAX(Fact_Country_Year[YearNumber]),
+    REMOVEFILTERS(Dim_Year),
+    Fact_Country_Year[Country_Code] = "EGY",
+    NOT ISBLANK(Fact_Country_Year[Arable_Land_pct])
+)
+
+MEASURE 'measures_soil'[So_Arable_Land_Latest_Pct] =
+// نسبة الأراضي الصالحة للزراعة من مساحة مصر (اليابسة) في آخر سنة
+// فيها بيانات. القيمة متخزنة كنسبة مئوية جاهزة (3.12 يعني 3.12%)
+// مش كسر عشري، فمتحطش عليها تنسيق % عادي (هيطلع 312%)
+VAR Y = [So_Latest_Arable_Land_Year]
+RETURN
+CALCULATE(
+    AVERAGE(Fact_Country_Year[Arable_Land_pct]),
+    REMOVEFILTERS(Dim_Year),
+    Fact_Country_Year[Country_Code] = "EGY",
+    Fact_Country_Year[YearNumber] = Y
+)
+
+MEASURE 'measures_soil'[So_Arable_Land_Card_Label] =
+// النص الجاهز للكارت: "3.1%" (بيضيف علامة % على الرقم الجاهز)
+FORMAT([So_Arable_Land_Latest_Pct], "0.0") & "%"
+
+MEASURE 'measures_soil'[So_Arable_Land_Latest_Year_Label] =
+// "Latest: 2023" لو حبيت تعرض السنة الفعلية تحت الكارت
+"Latest: " & FORMAT([So_Latest_Arable_Land_Year], "0")
+
+
+// ======================================================
+// 04. الشارتات السنوية (Trend) - من غير قفل على سنة
+// بتتحط مع Dim_Year[YearNumber] على المحور الأفقي، وكل نقطة
+// بتاخد سنتها تلقائيًا من الشارت
+// ======================================================
+
+MEASURE 'measures_soil'[So_Arable_Land_Pct_Trend] =
+// شارت "Arable Land (% of Land Area)": بيوقف عند 2023 لأن 2024
+// فاضية في المصدر (مش غلط في الـ Measure)
+CALCULATE(
+    AVERAGE(Fact_Country_Year[Arable_Land_pct]),
+    Fact_Country_Year[Country_Code] = "EGY"
+)
+
+MEASURE 'measures_soil'[So_Equipped_Irrigated_Area_Trend] =
+// شارت "Equipped Irrigated Area (ha)": المساحة المجهزة للري
+// بالهكتار (المصدر بالألف هكتار فـ ×1000). بيانات الري بتنتهي
+// عند 2023 وقيمتها في 2022 و2023 متطابقة (تقدير مش قياس جديد)
+CALCULATE(
+    SUM(Fact_Irrigated[Area_1000ha]) * 1000,
+    Fact_Irrigated[Irrigation_Type] = "Land area equipped for irrigation"
+)
+
+MEASURE 'measures_soil'[So_Annual_Rainfall_Per_Location_Trend] =
+// شارت "Annual Rainfall per Location (mm)": الأمطار السنوية لنقطة
+// الرصد الواحدة = متوسط المطر الشهري × 12 (كل نقطة عندها بالظبط
+// 12 قراءة شهرية في السنة، فالطريقة دي دقيقة)
+AVERAGE(Fact_Climate[Rainfall_mm]) * 12
+
+MEASURE 'measures_soil'[So_Fertilizer_Intensity_Trend] =
+// شارت "Fertilizer Intensity (kg/ha)": كمية الأسمدة لكل هكتار
+// أرض صالحة للزراعة. بيوقف عند 2023 لأن 2024 فاضية في المصدر
+CALCULATE(
+    AVERAGE(Fact_Country_Year[Fertilizer_kg_per_ha]),
+    Fact_Country_Year[Country_Code] = "EGY"
+)
+
+
+// ======================================================
+// اختبار قبل Update model
+// أول عمود بيطبع أسماء الـ Property الحقيقية في الموديل: لازم
+// تتطابق حرف بحرف مع الأسماء اللي في الكود فوق.
+// القيم المتوقعة: 21.25 | 0.79 | 1.04 | 7.28 | 5.35 | 3.12 | 2023
+// ======================================================
+EVALUATE
+ROW(
+    "Property names in model",
+        CONCATENATEX(VALUES(Dim_Soil_Properties[Property]), Dim_Soil_Properties[Property], " | "),
+    "Organic Carbon", [So_Organic_Carbon_Mean],
+    "Organic Nitrogen", [So_Organic_Nitrogen_Mean],
+    "Organic Potassium", [So_Organic_Potassium_Mean],
+    "Soil pH", [So_Soil_pH_Mean],
+    "Soil Texture", [So_Soil_Texture_Mean],
+    "Arable Land Latest", [So_Arable_Land_Latest_Pct],
+    "Arable Land Year", [So_Latest_Arable_Land_Year]
+)
