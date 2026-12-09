@@ -204,16 +204,16 @@ def build():
         "sources": [
             ["FAOSTAT, crops and livestock products (QCL), Egypt",
              "Production in tonnes and harvested area in hectares, 2000-2024",
-             "https://www.fao.org/faostat/en/#data/QCL"],
+             "https://www.fao.org/faostat/en/#data/QCL", "FAOSTAT QCL"],
             ["FAOSTAT, land use (RL), Egypt",
              "Land equipped for irrigation and its share of cropland, 2000-2023",
-             "https://www.fao.org/faostat/en/#data/RL"],
+             "https://www.fao.org/faostat/en/#data/RL", "FAOSTAT RL"],
             ["World Bank, World Development Indicators",
              "Population, total and arable land as a share of land area",
-             "https://databank.worldbank.org/source/world-development-indicators"],
+             "https://databank.worldbank.org/source/world-development-indicators", "World Bank WDI"],
             ["NASA POWER / MERRA-2",
              "Mean temperature at 2 m, averaged over Egypt's grid points, 2000-2024",
-             "https://power.larc.nasa.gov/"],
+             "https://power.larc.nasa.gov/", "NASA POWER"],
         ],
     }
     return data
@@ -342,7 +342,15 @@ h1{font-size:clamp(26px,4.4vw,40px);line-height:1.1;margin:10px 0 10px;letter-sp
 .controls{display:flex;flex-wrap:wrap;gap:18px;align-items:flex-end;padding:20px 0 6px}
 .control{flex:1 1 240px;min-width:200px}
 .control label{display:block;font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:700;margin-bottom:6px}
-input[type=range]{width:100%;accent-color:var(--ink);height:26px}
+input[type=range]{width:100%;height:26px;appearance:none;background:transparent;cursor:grab}
+input[type=range]:active{cursor:grabbing}
+input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:var(--line)}
+input[type=range]::-webkit-slider-thumb{appearance:none;width:22px;height:22px;margin-top:-9px;border-radius:50%;
+  background:var(--card);border:2px solid var(--ink);box-shadow:0 1px 3px rgba(31,74,50,.25)}
+input[type=range]:focus-visible::-webkit-slider-thumb{outline:3px solid var(--gold);outline-offset:2px}
+.ends{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);
+  font-variant-numeric:tabular-nums;margin-top:-2px}
+.control{margin-right:10px}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden;background:var(--card)}
 .seg button{appearance:none;border:0;background:transparent;color:var(--ink-2);font:inherit;font-size:13px;
   padding:8px 14px;cursor:pointer;min-height:38px}
@@ -423,6 +431,7 @@ footer{padding:26px 0 44px;font-size:12.5px;color:var(--muted)}
     <label for="year">Year <span id="yearOut" aria-hidden="true"></span></label>
     <input id="year" type="range" min="2000" max="2024" step="1" value="2024"
            aria-label="Year" aria-valuetext="2024">
+    <div class="ends" aria-hidden="true"><span>2000</span><span>2024</span></div>
   </div>
   <div class="control" style="flex:0 1 auto">
     <label id="basisLabel">Crop ranking by</label>
@@ -700,11 +709,15 @@ function sparkBars(host, data, opts) {
   let d = "";
   years.forEach((y, i) => { d += (i ? " L" : "M") + X(y).toFixed(1) + " " + Y(data[String(y)]).toFixed(1); });
   svg.appendChild(el("path", {d, fill: "none", stroke: "#1f4a32", "stroke-width": 2.4, "stroke-linejoin": "round"}));
-  [lo, mean, hi].forEach(v => {
+  const tstep = niceStep(hi - lo, 4);
+  for (let v = Math.ceil(lo / tstep) * tstep; v <= hi + 1e-9; v += tstep) {
     const t = el("text", {x: pad.l - 8, y: Y(v) + 4, "text-anchor": "end", class: "tick"});
-    t.textContent = v.toFixed(1) + "°";
+    t.textContent = v.toFixed(0) + "°";
     svg.appendChild(t);
-  });
+  }
+  const mlabel = el("text", {x: pad.l + 6, y: zero - 6, class: "tick", style: "fill:#8a6118;font-weight:600"});
+  mlabel.textContent = "mean " + mean.toFixed(1) + "°";
+  svg.appendChild(mlabel);
   [years[0], years[Math.floor(years.length/2)], years[years.length-1]].forEach((y, i) => {
     const t = el("text", {x: X(y), y: o.h - 8, "text-anchor": i === 0 ? "start" : (i === 2 ? "end" : "middle"), class: "tick"});
     t.textContent = y;
@@ -815,7 +828,7 @@ function boot() {
   });
   document.getElementById("sources").innerHTML = DATA.sources.map(s =>
     `<tr><td data-label="Source">${s[0]}</td><td data-label="What it provides">${s[1]}</td>` +
-    `<td data-label="Link"><a href="${s[2]}" rel="noopener" title="${s[2]}">${s[2].replace(/^https:\/\//, "").split("/")[0]}</a></td></tr>`
+    `<td data-label="Link"><a href="${s[2]}" rel="noopener" title="${s[2]}">${s[3]}</a></td></tr>`
   ).join("");
   drawAll();
   let t;
