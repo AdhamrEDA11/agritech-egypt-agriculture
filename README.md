@@ -1,24 +1,22 @@
-# AgriTech — Egypt's agriculture, 2000–2024
+[![The cover of the AgriTech case study](images/00-cover.png)](docs/case-study.pdf)
 
-![The overview page of the AgriTech Power BI report](images/01-overview.png)
+**[Read the case study (PDF)](docs/case-study.pdf)** · 12 pages, with the model, the numbers and the limits
 
-Twenty-five years of Egyptian agriculture in one view: eight public source files from three
-providers, plus five soil summaries, profiled and cleaned in SQL Server, modelled into a
-nine-table star schema, and reported as a seven-page interactive Power BI report.
+# AgriTech
 
-Built as a team project on the DEPI (Digital Egypt Pioneers Initiative) data analyst program.
-This repository collects the project's own files: the SQL scripts, the exported DAX measures,
-the model diagrams and the dashboard screenshots.
+Twenty-five years of Egyptian agriculture in one view: eight public source files from three providers plus five soil summaries, profiled and cleaned in SQL Server, modelled into a nine-table star schema, and reported as a seven-page interactive Power BI report.
+
+Built as a team project on the DEPI (Digital Egypt Pioneers Initiative) data analyst program. This repository collects the project's own files: the SQL scripts, the exported DAX measures, the model diagrams and the dashboard screenshots.
+
+## At a glance
 
 | | |
 | --- | --- |
 | **Question** | What has actually changed in Egyptian agriculture between 2000 and 2024, and where is the headroom? |
-| **Data** | 8 raw files, about 235K rows, from FAOSTAT, the World Bank and NASA MERRA-2 |
+| **Data** | 13 source files, about 235K rows once the wide year and month columns are reshaped, from FAOSTAT, the World Bank and NASA MERRA-2 |
 | **Model** | 9 tables in SQL Server: 4 facts, 4 dimensions and a calendar |
 | **Report** | 7 pages in Power BI, with custom DAX for every card, chart and comparison |
-| **Answer** | Production rose 51.8% while harvested area rose 28.7%, so yield did most of the work; 586.71K ha of equipped irrigation is unused |
-
-## At a glance
+| **Answer** | Production rose 51.8% while harvested area rose 28.7% and yield 18.0%, so more land did about three fifths of the work; 586.71K ha of equipped irrigation is unused |
 
 | Production, 2024 | Growth since 2000 | Average yield | Irrigation utilisation | Crops tracked |
 | --- | --- | --- | --- | --- |
@@ -28,6 +26,7 @@ the model diagrams and the dashboard screenshots.
 
 ```
 README.md                    this file
+images/00-cover.png          the cover of the case study
 data/raw/                    the thirteen source files, as downloaded (four in world_bank/, five in soil/)
 data/SOURCES.md              what each file is, where it came from, and its licence
 sql/agritech_egypt_full_script.sql   the complete, commented script: profiling, cleaning, model
@@ -38,20 +37,15 @@ docs/case-study.pdf          the written case study (12 pages)
 images/                      the seven report pages, the Power BI model and the SQL Server diagram
 ```
 
-The Power BI file itself (13 MB) is not in this repository. It lives in the project's Drive
-folder; `docs/case-study.pdf` describes how to rebuild the report from the model if you need it.
+The Power BI file itself (13 MB) is not in this repository. It lives in the project's Drive folder; `docs/case-study.pdf` describes how to rebuild the report from the model if you need it.
 
 ## The question
 
-Public data on Egypt's crops, irrigation, climate, land and population exists in abundance and
-in incompatible shapes: long FAOSTAT rows, wide World Bank year columns, wide MERRA-2 month
-columns. None of it answers a simple question on its own: over 25 years, did Egypt grow more
-food because it farmed more land, or because it farmed better, and what is still on the table?
+Public data on Egypt's crops, irrigation, climate, land and population exists in abundance and in incompatible shapes: long FAOSTAT rows, wide World Bank year columns, wide MERRA-2 month columns. None of it answers a simple question on its own: over 25 years, did Egypt grow more food because it farmed more land, or because it farmed better, and what is still on the table?
 
-The report answers that in six views: production and crops, irrigation and water, climate,
-sustainability and food security, soil and natural resources, behind one overview.
+The report answers that in six views: production and crops, irrigation and water, climate, sustainability and food security, soil and natural resources, behind one overview.
 
-## Data sources
+## The data
 
 | Source | File | Holds | Rows |
 | --- | --- | --- | --- |
@@ -68,7 +62,7 @@ sustainability and food security, soil and natural resources, behind one overvie
 Indicator codes, download links, licences and the caveats that come with the soil files are in
 [`data/SOURCES.md`](data/SOURCES.md).
 
-## From raw files to a star schema
+## How it is built
 
 The full script is [`sql/agritech_egypt_full_script.sql`](sql/agritech_egypt_full_script.sql),
 in the order it was run:
@@ -97,7 +91,7 @@ The same model in Power BI:
 
 ![The Power BI data model](images/07-powerbi-data-model.png)
 
-## The report
+### The report
 
 Six content pages sit behind a Main landing page and share one navigation bar, one KPI-card layout
 and one visual template:
@@ -111,7 +105,13 @@ and one visual template:
 | [Sustainability & Food Security](images/05-sustainability-and-food-security.png) | Is output keeping up with the population? |
 | [Soil & Natural Resources](images/06-soil-and-natural-resources.png) | What does soil quality mean for farming capacity? |
 
-## Findings
+### The measures
+
+[`dax/`](dax/) holds the measures exported from the model, page by page: overview, production,
+irrigation, climate, soil, yield cards, anomaly cards, and the fixes applied to blank fertilizer
+and arable-land values. They are the DAX text as written in the model, not a rewrite.
+
+## What the numbers show
 
 - **Production grew 51.8%**, from 64.57M to 98.02M tonnes, while harvested area grew 28.7% and
   average yield grew 18.0%. Both levers moved, and land moved more: 28.7% more area times 18.0%
@@ -124,15 +124,6 @@ and one visual template:
 - **Crop output per person fell** from 884 kg to 841 kg, because population grew 59.5% against
   production's 51.8%.
 - **Arable land is 3.12% of land area**, and average rainfall is about 30.7 mm a year.
-
-Every figure above is computed from the files in `data/raw/` by the script in `sql/`, and is
-visible on the page named beside it.
-
-## Measures
-
-[`dax/`](dax/) holds the measures exported from the model, page by page: overview, production,
-irrigation, climate, soil, yield cards, anomaly cards, and the fixes applied to blank fertilizer
-and arable-land values. They are the DAX text as written in the model, not a rewrite.
 
 ## Reproducing it
 
@@ -156,3 +147,12 @@ and arable-land values. They are the DAX text as written in the model, not a rew
   dataset or scheduled refresh, so the numbers are as of the files in `data/raw/`.
 - **Team project.** It was built with a team on the DEPI program; the files here are the project's
   own scripts, measures and screenshots.
+
+## Where the numbers come from
+
+Every figure above is computed from the files in `data/raw/` by the script in `sql/`, and is
+visible on the page named beside it.
+
+---
+
+Adham Reda · data analyst · built in SQL Server and Power BI Desktop
