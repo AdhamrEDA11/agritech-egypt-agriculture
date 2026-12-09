@@ -222,23 +222,85 @@ def summarise(data):
     print("top crops " + last + ": " + ", ".join(f"{c['name']} {c['t']:,.0f} t" for c in top))
 
 
+def takeaways(d):
+    """One line under each chart, computed from the same series the chart draws."""
+    prod, pop = d["production_t"], d["population"]
+    first, last = str(d["first"]), str(d["last"])
+    out_i = prod[last] / prod[first] * 100
+    pop_i = pop[last] / pop[first] * 100
+    pc_first = prod[first] * 1000 / pop[first]
+    pc_last = prod[last] * 1000 / pop[last]
+    pc_chg = (pc_last / pc_first - 1) * 100
+    temps = {int(y): v for y, v in d["temp_c"].items() if v is not None}
+    t_mean = sum(temps.values()) / len(temps)
+    warm = max(temps, key=temps.get)
+    ar = {int(y): v for y, v in d["arable_pct"].items() if v is not None}
+    irr = {int(y): v for y, v in d["irrigated_share_pct"].items() if v is not None}
+    kha = {int(y): v for y, v in d["irrigated_kha"].items() if v is not None}
+    irr_years = sorted(irr)
+    return {
+        "TK_INDEX": (
+            f"Output is up {out_i - 100:.0f}% since {first} and the population is up {pop_i - 100:.0f}%, "
+            f"so output per person is {abs(pc_chg):.0f}% {'lower' if pc_chg < 0 else 'higher'} than it was then."
+        ),
+        "TK_TEMP": (
+            f"{last} averaged {temps[int(last)]:.1f}&deg;C, {temps[int(last)] - t_mean:+.2f}&deg;C against the "
+            f"{first}&ndash;{last} mean of {t_mean:.1f}&deg;C. The warmest year in the series is {warm} at "
+            f"{temps[warm]:.1f}&deg;C."
+        ),
+        "TK_ARABLE": (
+            f"Arable land is {ar[max(ar)]:.1f}% of Egypt's land area in {max(ar)}, up from "
+            f"{ar[min(ar)]:.1f}% in {min(ar)}, and it has never left "
+            f"{min(ar.values()):.1f}% to {max(ar.values()):.1f}% across the series."
+        ),
+        "TK_IRR": (
+            f"{irr[irr_years[-1]]:.1f}% of cropland is equipped for irrigation in {irr_years[-1]}, down from "
+            f"{irr[irr_years[0]]:.0f}% in {irr_years[0]}: cropland grew faster than the equipped area, which "
+            f"moved from {kha[irr_years[0]] / 1000:.2f}m to {kha[irr_years[-1]] / 1000:.2f}m hectares. Nearly "
+            f"all of it is equipped, so the water question is how much is used, not how much exists."
+        ),
+        "TK_PERCAP": (
+            f"{pc_last:,.0f} kg per person in {last}, against {pc_first:,.0f} kg in {first}: output grew, "
+            f"but not as fast as the population."
+        ),
+    }
+
+
+def render_html(data):
+    payload = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
+    html = TEMPLATE.replace("__DATA__", payload).replace("__GENERATED__", data["generated"])
+    for key, text in takeaways(data).items():
+        html = html.replace("__" + key + "__", text)
+    return html
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--check", action="store_true", help="print the computed series and write nothing")
+    parser.add_argument("--check", action="store_true",
+                        help="rebuild in memory and fail if the committed page no longer matches the data")
     args = parser.parse_args()
 
     data = build()
     summarise(data)
-    if args.check:
-        return
+    html = render_html(data)
 
-    payload = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
-    html = TEMPLATE.replace("__DATA__", payload).replace("__GENERATED__", data["generated"])
+    if args.check:
+        current = ""
+        if os.path.exists(OUT):
+            with open(OUT, encoding="utf-8") as fh:
+                current = fh.read()
+        if current == html:
+            print("page matches the data in data/raw/")
+            return 0
+        print("page is out of date: run python scripts/build_dashboard.py and commit docs/index.html")
+        return 1
+
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     with open(OUT, "w", encoding="utf-8") as fh:
         fh.write(html)
     size = os.path.getsize(OUT)
     print(f"wrote {os.path.relpath(OUT, ROOT)} ({size:,} bytes)")
+    return 0
 
 
 TEMPLATE = r"""<!doctype html>
@@ -304,6 +366,8 @@ footer{padding:26px 0 44px;font-size:12.5px;color:var(--muted)}
 .tick{font-variant-numeric:tabular-nums;font-size:11px;fill:var(--muted)}
 .lbl{font-variant-numeric:tabular-nums;font-size:11.5px;font-weight:700;paint-order:stroke;stroke:#fffdf8;stroke-width:3.5px;stroke-linejoin:round}
 .grid-line{stroke:var(--line);stroke-width:1}
+.take{margin:2px 2px 10px;padding:9px 11px;background:#f3efe2;border-left:3px solid var(--gold);
+  border-radius:0 8px 8px 0;font-size:13px;color:var(--ink-2);max-width:74ch}
 .hit{fill:transparent}
 .hit:hover + .bar, .hit:focus + .bar{opacity:.75}
 @media (max-width:620px){
@@ -362,38 +426,44 @@ footer{padding:26px 0 44px;font-size:12.5px;color:var(--muted)}
   <figcaption><b>Output against population</b>Both indexed to 2000 = 100, so the question is whether food output has kept pace with the people it feeds.</figcaption>
   <div class="legend"><span><i style="background:#1f4a32"></i>Output, tonnes</span><span><i style="background:#a57728"></i>Population</span></div>
   <div id="chart-index"></div>
+  <p class="take">__TK_INDEX__</p>
 </figure>
 
 <figure>
   <figcaption><b id="cropTitle">Largest crops by output</b><span id="cropNote">Twelve crops, ranked for the year selected above.</span></figcaption>
   <div id="chart-crops"></div>
+  <p class="take" id="cropTake"></p>
 </figure>
 
 <figure>
   <figcaption><b>Mean annual temperature</b>Average of NASA POWER's grid points over Egypt, degrees Celsius. The line is the year; the bars are the gap from the 2000&ndash;2024 average.</figcaption>
   <div id="chart-temp"></div>
+  <p class="take">__TK_TEMP__</p>
 </figure>
 
 <div class="pair">
 <figure>
   <figcaption><b>Farmland</b>Arable land as a share of Egypt's land area.</figcaption>
   <div id="chart-arable"></div>
+  <p class="take">__TK_ARABLE__</p>
 </figure>
 <figure>
   <figcaption><b>Irrigation</b>The share of cropland equipped for irrigation.</figcaption>
   <div id="chart-irrigated"></div>
+  <p class="take">__TK_IRR__</p>
 </figure>
 </div>
 
 <figure>
   <figcaption><b>Output per person</b>Tonnes of crop and livestock output per resident, kilograms per person per year.</figcaption>
   <div id="chart-percap"></div>
+  <p class="take">__TK_PERCAP__</p>
 </figure>
 
 <section class="method">
   <h2>What this page is, and what it leaves out</h2>
   <p>This is a focused public view of the project, not a rebuild of the Power BI report. It carries the headline
-  numbers and the four charts that answer the question the project set out to answer: is Egyptian agriculture
+  numbers and the six charts that answer the question the project set out to answer: is Egyptian agriculture
   keeping up with the country, and what is it doing to the land and water it depends on.</p>
   <p><b>Left out, and why.</b> The five soil summaries in <code>data/raw/soil/</code> are not published here:
   their provider is not recorded in the files, so they cannot be presented as a public dataset. Rainfall is not
@@ -644,6 +714,16 @@ function render(year, basis) {
     : "The twelve largest crops by output, ranked by " + (basis === "ha" ? "area" : "yield per hectare") +
       ". Livestock products have no harvested area, so they drop out.";
   barChart(document.getElementById("chart-crops"), rows, basis);
+  // one line under the crop chart, from the same rows the bars are drawn from
+  const total = rows.reduce((a, r) => a + (r[basis] || 0), 0);
+  const top = rows[0];
+  const unit = basis === "t" ? " t" : basis === "ha" ? " ha" : " kg per hectare";
+  const val = basis === "t" ? fmtCompact(top[basis]) + unit
+    : basis === "ha" ? fmtCompact(top[basis]) + unit : fmtInt(top[basis]) + unit;
+  const share = total > 0 ? (top[basis] / total * 100) : 0;
+  document.getElementById("cropTake").textContent =
+    top.name + " leads in " + year + " at " + val + ", " + share.toFixed(1) +
+    "% of the " + rows.length + " crops shown" + (basis === "t" ? "." : " by this measure.");
 }
 function deltaText(series, year) {
   const now = series[String(year)], base = series[String(DATA.first)];
