@@ -602,6 +602,7 @@ function sparkBars(host, data, opts) {
     t.textContent = y;
     svg.appendChild(t);
   });
+  host.appendChild(svg);
 }
 function index(data, baseYear) {
   const base = data[String(baseYear)];
