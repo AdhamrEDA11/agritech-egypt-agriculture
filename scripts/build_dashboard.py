@@ -543,15 +543,17 @@ function barChart(host, rows, basis) {
     const bw = max > 0 ? Math.max(2, (v / max) * innerW) : 0;
     const label = el("text", {x: pad.l - 10, y: y + rowH / 2 + 4, "text-anchor": "end", class: "tick", style: "font-size:11.5px;fill:#3d5b49"});
     // trim to the space actually available, measured rather than guessed, so a long
-    // crop name never runs off the left edge of the card on a narrow screen
+    // crop name never runs off the left edge of the card on a narrow screen.
+    // It has to be in the document before it can be measured.
+    svg.appendChild(label);
     const avail = pad.l - 12;
     let name = r.name;
     label.textContent = name;
-    while (name.length > 6 && label.getComputedTextLength() > avail) {
+    let guard = 0;
+    while (name.length > 6 && label.getComputedTextLength() > avail && guard++ < 80) {
       name = name.slice(0, -1);
       label.textContent = name.replace(/[\s,]+$/, "") + "…";
     }
-    svg.appendChild(label);
     const bar = el("rect", {x: pad.l, y: y + 5, width: bw, height: rowH - 12, rx: 3, fill: i === 0 ? "#1f4a32" : "#3d5b49", opacity: i === 0 ? "1" : "0.55", class: "bar"});
     svg.appendChild(bar);
     const val = el("text", {x: pad.l + bw + 8, y: y + rowH / 2 + 4, class: "tick", style: "font-size:11.5px;fill:#1f4a32;font-weight:600"});
