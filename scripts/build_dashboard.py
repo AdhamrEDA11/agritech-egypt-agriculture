@@ -365,7 +365,7 @@ footer{padding:26px 0 44px;font-size:12.5px;color:var(--muted)}
 </figure>
 
 <figure>
-  <figcaption><b id="cropTitle">Largest crops by output</b>Twelve crops, ranked for the year selected above.</figcaption>
+  <figcaption><b id="cropTitle">Largest crops by output</b><span id="cropNote">Twelve crops, ranked for the year selected above.</span></figcaption>
   <div id="chart-crops"></div>
 </figure>
 
@@ -620,9 +620,16 @@ function render(year, basis) {
   document.getElementById("cards").innerHTML = cards.map(c =>
     `<div class="card"><div class="k">${c.k}</div><div class="v">${c.v}<span class="u">${c.u}</span></div><div class="d">${c.d || "&nbsp;"}</div></div>`
   ).join("");
-  const rows = DATA.crops[y] || [];
+  // Livestock products have no harvested area, so they cannot be ranked by area or yield.
+  const all = DATA.crops[y] || [];
+  const rows = (basis === "t" ? all : all.filter(r => (r.ha || 0) > 0))
+    .slice().sort((a, b) => (b[basis] || 0) - (a[basis] || 0));
   document.getElementById("cropTitle").textContent = basis === "t" ? "Largest crops by output, " + year
     : basis === "ha" ? "Largest crops by harvested area, " + year : "Highest crop yields, " + year;
+  document.getElementById("cropNote").textContent = basis === "t"
+    ? "Twelve crops, ranked for the year selected above."
+    : "The twelve largest crops by output, ranked by " + (basis === "ha" ? "area" : "yield per hectare") +
+      ". Livestock products have no harvested area, so they drop out.";
   barChart(document.getElementById("chart-crops"), rows, basis);
 }
 function deltaText(series, year) {
