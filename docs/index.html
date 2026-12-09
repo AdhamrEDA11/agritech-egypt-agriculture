@@ -36,7 +36,7 @@ input[type=range]{width:100%;accent-color:var(--ink);height:26px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 16px 14px;box-shadow:var(--shadow)}
 .card .k{font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:700}
 .card .v{font-size:clamp(22px,3.4vw,30px);font-weight:800;letter-spacing:-.02em;margin-top:6px;font-variant-numeric:tabular-nums}
-.card .u{font-size:15px;font-weight:600;color:var(--ink-2);margin-left:2px}
+.card .u{font-size:15px;font-weight:600;color:var(--ink-2);margin-left:4px}
 .card .d{font-size:12.5px;color:var(--muted);margin-top:4px}
 .card .d b{color:var(--ink-2)}
 figure{margin:22px 0 0;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 16px 8px;box-shadow:var(--shadow)}
@@ -95,8 +95,9 @@ footer{padding:26px 0 44px;font-size:12.5px;color:var(--muted)}
   <p class="lead">Twenty-five years of output, harvested area, irrigation and temperature for Egypt, drawn from
   FAOSTAT, the World Bank and NASA POWER. Every figure on this page is computed from the source files in the
   project repository by one script, so the page cannot drift from the report behind it.</p>
-  <p class="meta">Source data: FAOSTAT (QCL, RL), World Bank WDI, NASA POWER / MERRA-2.
-  Full write-up: <a href="./case-study.pdf">the case study (PDF)</a>.</p>
+  <p class="meta"><b>Source:</b> FAOSTAT (QCL, RL), World Bank WDI, NASA POWER / MERRA-2.
+  <b>Period:</b> 2000&ndash;2024; the land-use and irrigation series end in 2023, and the page says so wherever
+  it uses them. Full write-up: <a href="./case-study.pdf">the case study (PDF)</a>.</p>
 </header>
 
 <div class="controls">
@@ -145,7 +146,7 @@ footer{padding:26px 0 44px;font-size:12.5px;color:var(--muted)}
 <figure>
   <figcaption><b>Irrigation</b>The share of cropland equipped for irrigation.</figcaption>
   <div id="chart-irrigated"></div>
-  <p class="take">98.9% of cropland is equipped for irrigation in 2023, down from 100% in 2000: cropland grew faster than the equipped area, which moved from 3.29m to 3.43m hectares. Nearly all of it is equipped, so the water question is how much is used, not how much exists.</p>
+  <p class="take">98.9% of cropland is equipped for irrigation in 2023, down from 100% in 2000: cropland grew faster than the equipped area, which moved from 3,291 to 3,427 thousand hectares. Nearly all of it is equipped, so the water question is how much is used, not how much exists.</p>
 </figure>
 </div>
 
@@ -171,6 +172,10 @@ footer{padding:26px 0 44px;font-size:12.5px;color:var(--muted)}
   beet. Harvested area sums the hectares of every crop, so double-cropped land is counted once per crop. The
   temperature line averages NASA POWER's monthly annual values across Egypt's 266 grid points. Output per person
   divides production by World Bank population.</p>
+  <p><b>What the short names mean.</b> QCL = FAOSTAT crops and livestock production; RL = FAOSTAT land use;
+  WDI = World Bank World Development Indicators; MERRA-2 = NASA's atmospheric reanalysis; ha = hectares;
+  t = tonnes; m = million. The page uses no quarter or period abbreviations (QTD, MTD, YTD), and every figure
+  is shown in one format: millions to one decimal, percentages to one decimal, kilograms as whole numbers.</p>
   <table>
     <thead><tr><th>Source</th><th>What it provides here</th><th>Link</th></tr></thead>
     <tbody id="sources"></tbody>
@@ -296,7 +301,7 @@ function lineChart(host, series, opts) {
 // Horizontal bars, one per crop, for the selected year and basis.
 function barChart(host, rows, basis) {
   host.textContent = "";
-  const w = W(host), rowH = 30;
+  const w = W(host), rowH = 36;
   const pad = {l: Math.round(Math.min(210, w * 0.44)), r: Math.round(Math.min(70, w * 0.16)), t: 6, b: 6};
   const h = pad.t + pad.b + rows.length * rowH;
   const svg = svgRoot(w, h);
@@ -307,22 +312,33 @@ function barChart(host, rows, basis) {
     const v = r[basis] || 0;
     const y = pad.t + i * rowH;
     const bw = max > 0 ? Math.max(2, (v / max) * innerW) : 0;
-    const label = el("text", {x: pad.l - 10, y: y + rowH / 2 + 4, "text-anchor": "end", class: "tick", style: "font-size:11.5px;fill:#3d5b49"});
-    // trim to the space actually available, measured rather than guessed, so a long
-    // crop name never runs off the left edge of the card on a narrow screen.
-    // It has to be in the document before it can be measured.
+    const label = el("text", {x: pad.l - 10, y: y + rowH / 2, "text-anchor": "end", class: "tick", style: "font-size:11.5px;fill:#3d5b49"});
+    // Wrap the crop name onto at most two lines rather than cutting it with an
+    // ellipsis: a name you cannot read is worse than a taller row. Measured, not
+    // guessed, and measured in the document, so the fit is exact.
     svg.appendChild(label);
     const avail = pad.l - 12;
-    let name = r.name;
-    // a character-count cap first, so the label is safe even if measuring fails,
-    // then the measured trim for the exact font
-    const maxChars = Math.max(8, Math.floor(avail / 6.2));
-    if (name.length > maxChars) name = name.slice(0, maxChars - 1).replace(/[\s,]+$/, "") + "…";
-    label.textContent = name;
-    let guard = 0;
-    while (name.length > 6 && label.getComputedTextLength() > avail && guard++ < 80) {
-      name = name.slice(0, -1);
-      label.textContent = name.replace(/[\s,]+$/, "") + "…";
+    const words = r.name.split(" ");
+    let lines = [], cur = "";
+    for (const word of words) {
+      const test = cur ? cur + " " + word : word;
+      label.textContent = test;
+      if (!cur || label.getComputedTextLength() <= avail) cur = test;
+      else { lines.push(cur); cur = word; }
+    }
+    if (cur) lines.push(cur);
+    if (lines.length > 2) lines = [lines[0], lines.slice(1).join(" ")];
+    label.textContent = "";
+    lines.forEach((line, li) => {
+      const tspan = el("tspan", {x: pad.l - 10, dy: li === 0 ? (lines.length === 1 ? 4 : -3) : 12});
+      tspan.textContent = line;
+      label.appendChild(tspan);
+    });
+    // if the second line is still too wide, step the type down until it fits
+    let fs = 11.5, guard = 0;
+    while (label.getComputedTextLength() > avail && fs > 9 && guard++ < 12) {
+      fs -= 0.5;
+      label.setAttribute("style", `font-size:${fs}px;fill:#3d5b49`);
     }
     const bar = el("rect", {x: pad.l, y: y + 5, width: bw, height: rowH - 12, rx: 3, fill: i === 0 ? "#1f4a32" : "#3d5b49", opacity: i === 0 ? "1" : "0.55", class: "bar"});
     svg.appendChild(bar);
@@ -396,7 +412,7 @@ function render(year, basis) {
      d: "population <b>" + (popV ? fmtCompact(popV) : "-") + "</b>" + asOf(popYear, year)}
   ];
   document.getElementById("cards").innerHTML = cards.map(c =>
-    `<div class="card"><div class="k">${c.k}</div><div class="v">${c.v}<span class="u">${c.u}</span></div><div class="d">${c.d || "&nbsp;"}</div></div>`
+    `<div class="card"><div class="k">${c.k}</div><div class="v">${c.v} <span class="u">${c.u}</span></div><div class="d">${c.d || "&nbsp;"}</div></div>`
   ).join("");
   // Livestock products have no harvested area, so they cannot be ranked by area or yield.
   const all = DATA.crops[y] || [];
