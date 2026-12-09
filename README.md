@@ -15,7 +15,7 @@ Built as a team project on the DEPI (Digital Egypt Pioneers Initiative) data ana
 | **Question** | What has actually changed in Egyptian agriculture between 2000 and 2024, and where is the headroom? |
 | **Data** | 13 source files from FAOSTAT, the World Bank and NASA MERRA-2: 22,568 FAOSTAT crop and livestock rows, 6,650 data rows in each NASA file |
 | **Model** | 9 tables in SQL Server: 4 facts, 4 dimensions and a calendar |
-| **Report** | 7 pages in Power BI, with custom DAX for every card, chart and comparison |
+| **Report** | 6 pages in Power BI, with custom DAX for every card, chart and comparison |
 | **Answer** | Production rose 51.8% while harvested area rose 28.7% and yield 18.0%, so more land did about three fifths of the work; 586.71K ha of equipped irrigation is unused |
 
 | Production, 2024 | Growth since 2000 (78 crop items) | Average yield | Irrigation utilisation | Crops tracked |
@@ -34,7 +34,7 @@ sql/archive/                 four earlier drafts kept for provenance
 dax/                         the measures exported from the Power BI model, by report page (seven files)
 docs/data-model.md           the star schema, table by table, with the grain of each fact
 docs/case-study.pdf          the written case study (12 pages)
-images/                      the seven report pages, the Power BI model and the SQL Server diagram
+images/                      the six report pages, the Power BI model and the SQL Server diagram
 ```
 
 The Power BI file itself (13 MB) is not in this repository. It lives in the project's Drive folder; `docs/case-study.pdf` describes how to rebuild the report from the model if you need it.
