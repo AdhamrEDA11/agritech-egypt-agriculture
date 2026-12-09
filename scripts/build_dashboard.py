@@ -526,6 +526,7 @@ function lineChart(host, series, opts) {
       svg.appendChild(lab);
     }
   });
+  host.appendChild(svg);
 }
 // Horizontal bars, one per crop, for the selected year and basis.
 function barChart(host, rows, basis) {
