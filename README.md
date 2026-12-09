@@ -1,12 +1,16 @@
-[![The cover of the AgriTech case study](images/00-cover.png)](docs/case-study.pdf)
+[![The cover of the AgriTech Analysis & Design document](images/00-analysis-and-design.png)](docs/analysis-and-design.pdf)
 
-**[Read the case study (PDF)](docs/case-study.pdf)** · 12 pages, with the model, the numbers and the limits
+**[Read the Analysis & Design document (PDF)](docs/analysis-and-design.pdf)** · 48 pages, with the analysis, the design of the model and the report, and how each figure was validated
 
 # AgriTech
 
 Twenty-five years of Egyptian agriculture in one view: eight public source files from three providers plus five soil summaries, profiled and cleaned in SQL Server, modelled into a nine-table star schema, and reported as a seven-page interactive Power BI report.
 
 Built as a team project on the DEPI (Digital Egypt Pioneers Initiative) data analyst program. This repository collects the project's own files: the SQL scripts, the exported DAX measures, the model diagrams and the dashboard screenshots.
+
+[![The cover of the AgriTech case study](images/00-cover.png)](docs/case-study.pdf)
+
+**[Read the case study (PDF)](docs/case-study.pdf)** · 12 pages, with the model, the numbers and the limits
 
 ## At a glance
 
@@ -26,6 +30,7 @@ Built as a team project on the DEPI (Digital Egypt Pioneers Initiative) data ana
 
 ```
 README.md                    this file
+images/00-analysis-and-design.png  the cover of the Analysis & Design document
 images/00-cover.png          the cover of the case study
 data/raw/                    the thirteen source files, as downloaded (four in world_bank/, five in soil/),
                              plus wb_country_metadata_egypt.csv, Egypt's row of the World Bank metadata
@@ -37,6 +42,7 @@ sql/agritech_egypt_full_script.sql   the complete, commented script: profiling, 
 sql/archive/                 four earlier drafts kept for provenance
 dax/                         the measures exported from the Power BI model, by report page (seven files)
 docs/data-model.md           the star schema, table by table, with the grain of each fact
+docs/analysis-and-design.pdf the Analysis & Design document (48 pages)
 docs/case-study.pdf          the written case study (12 pages)
 images/                      the six report pages, the Power BI model and the SQL Server diagram
 ```
@@ -257,6 +263,12 @@ Every figure above comes from the tables the script in `sql/` builds, computed w
 | Output per person, 2000 to 2024 | 884 to 841 kg |
 | Mean temperature, 2024 | 23.00 °C, +0.70 against the 2000-2024 mean of 22.30 |
 | Annual rainfall, 2024 | 30.75 mm, 25-year mean 31.87 mm |
+
+## The two documents
+
+`docs/analysis-and-design.pdf` is the newer of the two. It was written after the case study, from the same files, and it checks every figure against the tables the script builds. `docs/case-study.pdf` is the earlier record of the project as it stood when it was written. Where the two differ, the Analysis & Design document is the current account.
+
+They quote the same numbers at different precision. The Analysis & Design document rounds harvested area to millions (4.66 to 6.00 million hectares, +28.7%) and gives the 2024 average yield as 16.34 t/ha. The table above carries the exact hectares and the 2000 yield, recomputed at full precision from the same tables, and the two agree.
 
 ---
 
