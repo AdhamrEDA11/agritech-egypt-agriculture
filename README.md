@@ -133,12 +133,16 @@ includes the blank-value fix for fertilizer and arable land that was kept as the
 - **Crop output per person fell** from 884 kg to 841 kg, because population grew 59.5% against
   production's 51.8%.
 - **Arable land is 3.12% of land area**, and rainfall was about 30.7 mm in 2024,
-  per grid cell. The report's rainfall card shows 30.70 for 2024; the file gives 30.75. The
-  25-year mean, 2000 to 2024, is 31.87 mm. The unit is annual millimetres: each year's value is the
-  sum of the 12 monthly values (the report computes it as the mean monthly value times 12). The
-  file header labels the parameter `mm/day`, which does not fit the magnitudes, and the original
-  NASA download request is not in this repository, so the unit is read from the values, not
-  confirmed against the source.
+  per grid cell. The 25-year mean, 2000 to 2024, is 31.87 mm. The unit is annual millimetres: each
+  year's value is the sum of the 12 monthly values (the report computes it as the mean monthly value
+  times 12). The file header labels the parameter `mm/day`, which does not fit the magnitudes, and
+  the original NASA download request is not in this repository, so the unit is read from the values,
+  not confirmed against the source.
+- **The rainfall cards differ slightly from the files.** The report's cards show 30.70 mm for 2024
+  and a -3.6% anomaly; recomputing from `nasa_merra2_rainfall_monthly.csv` gives 30.75 mm and
+  -3.5%. The temperature cards match the files exactly (23.00, 37.06, 9.45, +0.70), so the grid and
+  period are the same. The cause of the rainfall gap is not known: the Power BI file is not in this
+  repository, so the loaded table cannot be compared with the CSV.
 
 ## Reproducing it
 
