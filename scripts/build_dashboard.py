@@ -156,6 +156,17 @@ def build():
     arable = world_bank("wb_arable_land_pct.csv", "AG.LND.ARBL.ZS")
     temperature = nasa_temperature()
 
+    # Display names short enough to fit a chart label at any width. These are
+    # abbreviations of the FAOSTAT item names, not redefinitions.
+    short = {
+        "Onions and shallots, dry (excluding dehydrated)": "Onions and shallots, dry",
+        "Meat of chickens, fresh or chilled": "Chicken meat",
+        "Mangoes, guavas and mangosteens": "Mangoes, guavas, mangosteens",
+        "Maize (corn)": "Maize",
+        "Meat of cattle, fresh or chilled": "Beef",
+        "Wheat": "Wheat",
+    }
+
     # Top crops by output, area and yield, per year, for the ranking chart.
     crops = {}
     for year in YEARS:
@@ -166,7 +177,7 @@ def build():
                 continue
             ha = entry.get("ha") or 0.0
             rows.append({
-                "name": item,
+                "name": short.get(item, item),
                 "t": round(entry["t"], 1),
                 "ha": round(ha, 1),
                 "yield": round(entry["t"] * 1000 / ha, 1) if ha else None,
@@ -313,8 +324,8 @@ TEMPLATE = r"""<!doctype html>
 <meta name="description" content="Twenty-five years of Egyptian agriculture: output, harvested area, irrigation and temperature, drawn from FAOSTAT, the World Bank and NASA POWER.">
 <style>
 :root{
-  --paper:#f7f3ea; --ink:#1f4a32; --ink-2:#3d5b49; --muted:#6b7d70;
-  --gold:#a57728; --line:#dcd3c2; --card:#fffdf8; --shadow:0 1px 2px rgba(31,74,50,.06),0 8px 24px rgba(31,74,50,.06);
+  --paper:#f7f3ea; --ink:#1f4a32; --ink-2:#3d5b49; --muted:#556456;
+  --gold:#8a6118; --line:#dcd3c2; --card:#fffdf8; --shadow:0 1px 2px rgba(31,74,50,.06),0 8px 24px rgba(31,74,50,.06);
 }
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
@@ -339,10 +350,11 @@ input[type=range]{width:100%;accent-color:var(--ink);height:26px}
 .seg button:focus-visible{outline:2px solid var(--gold);outline-offset:-2px}
 .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(178px,1fr));gap:14px;padding:18px 0 6px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 16px 14px;box-shadow:var(--shadow)}
-.card .k{font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:700}
+.card{display:flex;flex-direction:column}
+.card .k{font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:700;min-height:2.9em}
 .card .v{font-size:clamp(22px,3.4vw,30px);font-weight:800;letter-spacing:-.02em;margin-top:6px;font-variant-numeric:tabular-nums}
 .card .u{font-size:15px;font-weight:600;color:var(--ink-2);margin-left:4px}
-.card .d{font-size:12.5px;color:var(--muted);margin-top:4px}
+.card .d{font-size:12.5px;color:var(--muted);margin-top:auto;padding-top:6px}
 .card .d b{color:var(--ink-2)}
 figure{margin:22px 0 0;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 16px 8px;box-shadow:var(--shadow)}
 figcaption{font-size:12.5px;color:var(--muted);padding:2px 2px 10px}
@@ -383,6 +395,7 @@ footer{padding:26px 0 44px;font-size:12.5px;color:var(--muted)}
   .cards{grid-template-columns:1fr}
 }
 @media (max-width:520px){
+  .cards .card:last-child:nth-child(odd){grid-column:1 / -1}
   header.top{padding:28px 0 14px}
   figure{padding:12px 12px 4px;border-radius:12px}
   .cards{grid-template-columns:1fr 1fr;gap:10px}
@@ -521,8 +534,15 @@ const asOf = (y, year) => (y != null && y !== year) ? ` as of <b>${y}</b>` : "";
 // size on a phone as on a desktop instead of shrinking with the viewBox.
 const W = host => {
   const cw = host && host.clientWidth ? Math.round(host.clientWidth) : 0;
-  return Math.max(300, Math.min(720, cw || Math.round(window.innerWidth - 76)));
+  return Math.max(300, cw || Math.round(window.innerWidth - 76));
 };
+function niceStep(span, n) {
+  const raw = span / Math.max(1, n);
+  const mag = Math.pow(10, Math.floor(Math.log10(raw || 1)));
+  const norm = raw / mag;
+  const mult = norm <= 1 ? 1 : norm <= 2 ? 2 : norm <= 2.5 ? 2.5 : norm <= 5 ? 5 : 10;
+  return mult * mag;
+}
 const NS = "http://www.w3.org/2000/svg";
 function el(name, attrs) {
   const node = document.createElementNS(NS, name);
@@ -549,16 +569,18 @@ function lineChart(host, series, opts) {
   let lo = o.yMin != null ? o.yMin : Math.min(...vals);
   let hi = o.yMax != null ? o.yMax : Math.max(...vals);
   if (lo === hi) { lo -= 1; hi += 1; }
-  const span = hi - lo;
-  const floor = o.yMin != null ? o.yMin : null;
-  const padded = lo - span * 0.06;
-  lo = (floor != null && padded < floor) ? floor : padded;
-  hi += span * 0.06;
+  // Round the ticks to a readable step and let the axis end on that step, so a
+  // share axis never reads 101% and no tick floats above the data.
+  const step = niceStep(hi - lo, 5);
+  if (o.yMin == null) lo = Math.floor(lo / step) * step;
+  if (o.yMax == null) hi = Math.ceil(hi / step) * step;
+  if (o.yMin != null) lo = Math.max(lo, o.yMin);
+  if (o.yMax != null) hi = Math.min(hi, o.yMax);
   const X = (y) => o.pad.l + (years.indexOf(y) / (years.length - 1)) * innerW;
   const Y = (v) => o.pad.t + innerH - ((v - lo) / (hi - lo)) * innerH;
   // horizontal grid + y labels
-  for (let i = 0; i <= 4; i++) {
-    const v = lo + (hi - lo) * i / 4, y = Y(v);
+  for (let v = lo; v <= hi + step / 1000; v += step) {
+    const y = Y(v);
     svg.appendChild(el("line", {x1: o.pad.l, x2: o.pad.l + innerW, y1: y, y2: y, class: "grid-line"}));
     const t = el("text", {x: o.pad.l - 8, y: y + 4, "text-anchor": "end", class: "tick"});
     t.textContent = o.tick ? o.tick(v) : fmtCompact(v);
@@ -767,13 +789,14 @@ function drawAll() {
     {yMin: 0, yMax: 4.5, h: 230, tick: v => v.toFixed(1) + "%"});
   lineChart(document.getElementById("chart-irrigated"),
     [{data: DATA.irrigated_share_pct, color: "#a57728", area: true, label: v => fmt1(v) + "%"}],
-    {yMin: 90, yMax: 100, h: 230, tick: v => v.toFixed(0) + "%"});
+    {yMin: 90, yMax: 100, h: 230, tick: v => (Number.isInteger(v) ? v.toFixed(0) : v.toFixed(1)) + "%"});
   const perCap = {};
   for (const y of DATA.years) {
     const p = DATA.production_t[String(y)], pop = DATA.population[String(y)];
     if (p && pop) perCap[String(y)] = p * 1000 / pop;
   }
-  lineChart(document.getElementById("chart-percap"), [{data: perCap, color: "#1f4a32", area: true, label: v => fmtInt(v) + " kg"}], {yMin: 0});
+  lineChart(document.getElementById("chart-percap"), [{data: perCap, color: "#1f4a32", area: true, label: v => fmtInt(v) + " kg"}],
+    {yMin: 0, tick: v => fmtInt(v)});
   render(Number(document.getElementById("year").value), document.querySelector(".seg button[aria-pressed=true]").dataset.basis);
 }
 
@@ -792,7 +815,7 @@ function boot() {
   });
   document.getElementById("sources").innerHTML = DATA.sources.map(s =>
     `<tr><td data-label="Source">${s[0]}</td><td data-label="What it provides">${s[1]}</td>` +
-    `<td data-label="Link"><a href="${s[2]}" rel="noopener">${s[2].replace(/^https:\/\//, "")}</a></td></tr>`
+    `<td data-label="Link"><a href="${s[2]}" rel="noopener" title="${s[2]}">${s[2].replace(/^https:\/\//, "").split("/")[0]}</a></td></tr>`
   ).join("");
   drawAll();
   let t;
