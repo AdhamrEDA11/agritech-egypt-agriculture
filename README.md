@@ -118,6 +118,9 @@ and one visual template:
 | [Sustainability & Food Security](images/05-sustainability-and-food-security.png) | Is output keeping up with the population? |
 | [Soil & Natural Resources](images/06-soil-and-natural-resources.png) | What does soil quality mean for farming capacity? |
 
+**[Open the live dashboard](https://adhamreda11.github.io/agritech-egypt-agriculture/)** · the same
+figures as a page you can filter by year, generated from `data/raw/` by `scripts/build_dashboard.py`
+
 ### The measures
 
 [`dax/`](dax/) holds the measures exported from the model, page by page: overview, production,

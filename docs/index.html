@@ -1,0 +1,445 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Egypt's agriculture, 2000-2024 - AgriTech dashboard</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231f4a32'/%3E%3Cpath d='M8 23c0-8 6-14 16-15-1 10-7 15-16 15z' fill='%23a57728'/%3E%3C/svg%3E">
+<meta name="description" content="Twenty-five years of Egyptian agriculture: output, harvested area, irrigation and temperature, drawn from FAOSTAT, the World Bank and NASA POWER.">
+<style>
+:root{
+  --paper:#f7f3ea; --ink:#1f4a32; --ink-2:#3d5b49; --muted:#6b7d70;
+  --gold:#a57728; --line:#dcd3c2; --card:#fffdf8; --shadow:0 1px 2px rgba(31,74,50,.06),0 8px 24px rgba(31,74,50,.06);
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);
+  font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  line-height:1.55;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1080px;margin:0 auto;padding:0 20px}
+header.top{padding:44px 0 18px;border-bottom:1px solid var(--line)}
+.eyebrow{font-size:11.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--gold);font-weight:700}
+h1{font-size:clamp(26px,4.4vw,40px);line-height:1.1;margin:10px 0 10px;letter-spacing:-.02em}
+.lead{max-width:62ch;color:var(--ink-2);font-size:clamp(14px,1.7vw,16.5px);margin:0 0 6px}
+.meta{font-size:12.5px;color:var(--muted);margin-top:14px}
+.meta a{color:var(--ink-2)}
+.controls{display:flex;flex-wrap:wrap;gap:18px;align-items:flex-end;padding:20px 0 6px}
+.control{flex:1 1 240px;min-width:200px}
+.control label{display:block;font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:700;margin-bottom:6px}
+input[type=range]{width:100%;accent-color:var(--ink);height:26px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden;background:var(--card)}
+.seg button{appearance:none;border:0;background:transparent;color:var(--ink-2);font:inherit;font-size:13px;
+  padding:8px 14px;cursor:pointer;min-height:38px}
+.seg button[aria-pressed=true]{background:var(--ink);color:#fdfbf5}
+.seg button:focus-visible{outline:2px solid var(--gold);outline-offset:-2px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(178px,1fr));gap:14px;padding:18px 0 6px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 16px 14px;box-shadow:var(--shadow)}
+.card .k{font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:700}
+.card .v{font-size:clamp(22px,3.4vw,30px);font-weight:800;letter-spacing:-.02em;margin-top:6px;font-variant-numeric:tabular-nums}
+.card .u{font-size:13px;font-weight:600;color:var(--ink-2);margin-left:2px}
+.card .d{font-size:12.5px;color:var(--muted);margin-top:4px}
+.card .d b{color:var(--ink-2)}
+figure{margin:22px 0 0;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 16px 8px;box-shadow:var(--shadow)}
+figcaption{font-size:12.5px;color:var(--muted);padding:2px 2px 10px}
+figcaption b{color:var(--ink);font-size:14px;display:block;letter-spacing:-.01em;margin-bottom:2px}
+svg{display:block;width:100%;height:auto;overflow:visible}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12.5px;color:var(--ink-2);padding:0 2px 8px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:1px}
+section.method{margin-top:34px;border-top:1px solid var(--line);padding-top:22px}
+h2{font-size:clamp(18px,2.6vw,22px);letter-spacing:-.01em;margin:0 0 10px}
+.method p{max-width:70ch;color:var(--ink-2);font-size:14.5px}
+table{width:100%;border-collapse:collapse;font-size:13.5px;margin-top:8px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+td a{color:var(--ink)}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media (max-width:760px){.pair{grid-template-columns:1fr}}
+.cta{display:inline-flex;align-items:center;gap:9px;margin-top:16px;background:var(--ink);color:#fdfbf5;
+  text-decoration:none;padding:12px 18px;border-radius:999px;font-weight:600;font-size:14px;min-height:44px}
+.cta:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+footer{padding:26px 0 44px;font-size:12.5px;color:var(--muted)}
+.tick{font-variant-numeric:tabular-nums;font-size:11px;fill:var(--muted)}
+.lbl{font-variant-numeric:tabular-nums;font-size:11.5px;font-weight:700;paint-order:stroke;stroke:#fffdf8;stroke-width:3.5px;stroke-linejoin:round}
+.grid-line{stroke:var(--line);stroke-width:1}
+.hit{fill:transparent}
+.hit:hover + .bar, .hit:focus + .bar{opacity:.75}
+@media (max-width:620px){
+  table,thead,tbody,tr,td{display:block;width:100%}
+  thead{display:none}
+  tr{border-bottom:1px solid var(--line);padding:10px 0}
+  td{border:0;padding:2px 0}
+  td:before{content:attr(data-label) ": ";font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:700}
+  td:first-child{font-weight:700}
+  td:first-child:before{content:""}
+}
+@media (max-width:420px){
+  .cards{grid-template-columns:1fr}
+}
+@media (max-width:520px){
+  header.top{padding:28px 0 14px}
+  figure{padding:12px 12px 4px;border-radius:12px}
+  .cards{grid-template-columns:1fr 1fr;gap:10px}
+  .card{padding:12px}
+  .card .v{font-size:20px}
+}
+@media print{body{background:#fff}.card,figure{box-shadow:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="top">
+  <div class="eyebrow">AgriTech &middot; Egypt</div>
+  <h1>Egypt's agriculture, 2000&ndash;2024</h1>
+  <p class="lead">Twenty-five years of output, harvested area, irrigation and temperature for Egypt, drawn from
+  FAOSTAT, the World Bank and NASA POWER. Every figure on this page is computed from the source files in the
+  project repository by one script, so the page cannot drift from the report behind it.</p>
+  <p class="meta">Source data: FAOSTAT (QCL, RL), World Bank WDI, NASA POWER / MERRA-2.
+  Full write-up: <a href="./case-study.pdf">the case study (PDF)</a>.</p>
+</header>
+
+<div class="controls">
+  <div class="control">
+    <label for="year">Year <span id="yearOut" aria-hidden="true"></span></label>
+    <input id="year" type="range" min="2000" max="2024" step="1" value="2024"
+           aria-label="Year" aria-valuetext="2024">
+  </div>
+  <div class="control" style="flex:0 1 auto">
+    <label id="basisLabel">Crop ranking by</label>
+    <div class="seg" role="group" aria-labelledby="basisLabel">
+      <button type="button" data-basis="t" aria-pressed="true">Output</button>
+      <button type="button" data-basis="ha" aria-pressed="false">Area</button>
+      <button type="button" data-basis="yield" aria-pressed="false">Yield</button>
+    </div>
+  </div>
+</div>
+
+<div class="cards" id="cards"></div>
+
+<figure>
+  <figcaption><b>Output against population</b>Both indexed to 2000 = 100, so the question is whether food output has kept pace with the people it feeds.</figcaption>
+  <div class="legend"><span><i style="background:#1f4a32"></i>Output, tonnes</span><span><i style="background:#a57728"></i>Population</span></div>
+  <div id="chart-index"></div>
+</figure>
+
+<figure>
+  <figcaption><b id="cropTitle">Largest crops by output</b>Twelve crops, ranked for the year selected above.</figcaption>
+  <div id="chart-crops"></div>
+</figure>
+
+<figure>
+  <figcaption><b>Mean annual temperature</b>Average of NASA POWER's grid points over Egypt, degrees Celsius. The line is the year; the bars are the gap from the 2000&ndash;2024 average.</figcaption>
+  <div id="chart-temp"></div>
+</figure>
+
+<div class="pair">
+<figure>
+  <figcaption><b>Farmland</b>Arable land as a share of Egypt's land area.</figcaption>
+  <div id="chart-arable"></div>
+</figure>
+<figure>
+  <figcaption><b>Irrigation</b>The share of cropland equipped for irrigation.</figcaption>
+  <div id="chart-irrigated"></div>
+</figure>
+</div>
+
+<figure>
+  <figcaption><b>Output per person</b>Tonnes of crop and livestock output per resident, kilograms per person per year.</figcaption>
+  <div id="chart-percap"></div>
+</figure>
+
+<section class="method">
+  <h2>What this page is, and what it leaves out</h2>
+  <p>This is a focused public view of the project, not a rebuild of the Power BI report. It carries the headline
+  numbers and the four charts that answer the question the project set out to answer: is Egyptian agriculture
+  keeping up with the country, and what is it doing to the land and water it depends on.</p>
+  <p><b>Left out, and why.</b> The five soil summaries in <code>data/raw/soil/</code> are not published here:
+  their provider is not recorded in the files, so they cannot be presented as a public dataset. Rainfall is not
+  charted: the NASA files do not settle whether the monthly values are millimetres per day or per month, and a
+  chart built on a guess would be worse than no chart. The per-crop yield detail, the Power BI report's page
+  layout and the DAX measures stay in the report and the case study.</p>
+  <p><b>How the numbers are made.</b> <code>scripts/build_dashboard.py</code> reads the CSVs in
+  <code>data/raw/</code> and writes this page. Output is the sum of FAOSTAT production rows in tonnes, so it adds
+  tonnage across crops and livestock rather than value, and a tonne of wheat counts the same as a tonne of sugar
+  beet. Harvested area sums the hectares of every crop, so double-cropped land is counted once per crop. The
+  temperature line averages NASA POWER's monthly annual values across Egypt's 266 grid points. Output per person
+  divides production by World Bank population.</p>
+  <table>
+    <thead><tr><th>Source</th><th>What it provides here</th><th>Link</th></tr></thead>
+    <tbody id="sources"></tbody>
+  </table>
+  <a class="cta" href="./case-study.pdf">Read the full case study (PDF) &rarr;</a>
+</section>
+
+<footer>
+  Generated <span id="generated">2026-12-09</span> by <code>scripts/build_dashboard.py</code> from the files in
+  <code>data/raw/</code> of this repository. Data: FAO, World Bank, NASA POWER. No sign-in, no tracking, no
+  third-party scripts on this page.
+</footer>
+</div>
+
+<script>
+const DATA = {"years":[2000,2001,2002,2003,2004,2005,2006,2007,2008,2009,2010,2011,2012,2013,2014,2015,2016,2017,2018,2019,2020,2021,2022,2023,2024],"first":2000,"last":2024,"production_t":{"2000":74157091.93,"2001":73022684.71,"2002":76853059.71,"2003":79022641.17,"2004":80509063.12,"2005":84904615.45,"2006":87987627.88,"2007":91118073.24,"2008":93250276.49,"2009":92965240.6,"2010":91155800.92,"2011":94299012.36,"2012":99577977.08,"2013":98182955.48,"2014":101991325.55,"2015":103400663.65,"2016":99906836.9,"2017":101051239.67,"2018":96093839.82,"2019":102199604.8,"2020":103789817.5,"2021":109719001.92,"2022":111378923.02,"2023":114977722.04,"2024":108398779.12},"area_ha":{"2000":4662767.0,"2001":4616935.0,"2002":4720343.0,"2003":4723877.0,"2004":4815749.0,"2005":5057903.0,"2006":5126747.0,"2007":5137775.0,"2008":5250690.0,"2009":5328321.0,"2010":5191348.0,"2011":5317852.0,"2012":5511201.0,"2013":5504394.0,"2014":5623733.0,"2015":5603874.0,"2016":5470169.0,"2017":5419834.0,"2018":4899020.0,"2019":5950700.0,"2020":5615653.0,"2021":5628820.0,"2022":5787313.0,"2023":6002597.0,"2024":5999571.0},"irrigated_kha":{"2000":3291.0,"2001":3338.0,"2002":3422.0,"2003":3402.0,"2004":3471.0,"2005":3516.0,"2006":3526.0,"2007":3531.0,"2008":3535.0,"2009":3682.0,"2010":3664.0,"2011":3613.0,"2012":3696.0,"2013":3724.0,"2014":3708.0,"2015":3782.0,"2016":3726.0,"2017":3823.0,"2018":3823.0,"2019":3870.0,"2020":3333.0,"2021":3427.0,"2022":3427.0,"2023":3427.0},"irrigated_share_pct":{"2000":100.0,"2001":100.0,"2002":99.94,"2003":99.79,"2004":99.8,"2005":99.8,"2006":99.8,"2007":99.8,"2008":99.8,"2009":99.81,"2010":99.81,"2011":99.81,"2012":100.0,"2013":99.81,"2014":99.81,"2015":99.79,"2016":99.79,"2017":99.64,"2018":98.96,"2019":98.93,"2020":98.92,"2021":98.91,"2022":98.91,"2023":98.91},"population":{"2000":73083284.0,"2001":74652029.0,"2002":76239137.0,"2003":77853548.0,"2004":79477443.0,"2005":81101004.0,"2006":82700403.0,"2007":84276225.0,"2008":85864789.0,"2009":87501636.0,"2010":89196072.0,"2011":91093059.0,"2012":93161001.0,"2013":95333553.0,"2014":97528654.0,"2015":99597342.0,"2016":101644589.0,"2017":103696057.0,"2018":105682094.0,"2019":107553158.0,"2020":109315124.0,"2021":110957008.0,"2022":112618250.0,"2023":114535772.0,"2024":116538258.0},"arable_pct":{"2000":2.81,"2001":2.87,"2002":2.95,"2003":2.92,"2004":2.98,"2005":2.57,"2006":2.62,"2007":2.58,"2008":2.65,"2009":2.9,"2010":2.89,"2011":2.82,"2012":2.84,"2013":2.72,"2014":2.65,"2015":2.88,"2016":2.8,"2017":2.93,"2018":3.06,"2019":3.23,"2020":3.38,"2021":3.09,"2022":3.12,"2023":3.12},"temp_c":{"2000":21.37,"2001":22.15,"2002":22.26,"2003":22.19,"2004":22.17,"2005":22.14,"2006":22.02,"2007":22.14,"2008":22.4,"2009":22.18,"2010":23.57,"2011":21.57,"2012":22.11,"2013":22.12,"2014":22.47,"2015":22.29,"2016":22.5,"2017":22.05,"2018":23.16,"2019":22.49,"2020":22.24,"2021":22.69,"2022":22.03,"2023":23.02,"2024":23.02},"crops":{"2000":[{"name":"Sugar cane","t":15705800.0,"ha":133990.0,"yield":117216.2},{"name":"Tomatoes","t":6785640.0,"ha":195444.0,"yield":34719.1},{"name":"Wheat","t":6564053.0,"ha":1034985.0,"yield":6342.2},{"name":"Maize (corn)","t":6474450.0,"ha":843029.0,"yield":7680.0},{"name":"Rice","t":6000490.0,"ha":659217.0,"yield":9102.5},{"name":"Sugar beet","t":2890360.0,"ha":56984.0,"yield":50722.3},{"name":"Raw milk of buffalo","t":2030305.0,"ha":0.0,"yield":null},{"name":"Watermelons","t":1785280.0,"ha":67890.0,"yield":26296.7},{"name":"Potatoes","t":1769910.0,"ha":75018.0,"yield":23593.1},{"name":"Raw milk of cattle","t":1645002.0,"ha":0.0,"yield":null},{"name":"Oranges","t":1610520.0,"ha":87704.0,"yield":18363.1},{"name":"Raw cane or beet sugar (centrifugal only)","t":1476000.0,"ha":0.0,"yield":null}],"2001":[{"name":"Sugar cane","t":15571500.0,"ha":131059.0,"yield":118812.9},{"name":"Tomatoes","t":6328720.0,"ha":180721.0,"yield":35019.3},{"name":"Wheat","t":6254583.0,"ha":983741.0,"yield":6358.0},{"name":"Maize (corn)","t":6093578.0,"ha":873035.0,"yield":6979.8},{"name":"Rice","t":5226703.0,"ha":563021.0,"yield":9283.3},{"name":"Sugar beet","t":2857730.0,"ha":59932.0,"yield":47682.9},{"name":"Raw milk of buffalo","t":2212988.0,"ha":0.0,"yield":null},{"name":"Potatoes","t":1903134.0,"ha":79716.0,"yield":23873.9},{"name":"Oranges","t":1696290.0,"ha":83607.0,"yield":20288.9},{"name":"Raw milk of cattle","t":1617678.0,"ha":0.0,"yield":null},{"name":"Raw cane or beet sugar (centrifugal only)","t":1586000.0,"ha":0.0,"yield":null},{"name":"Watermelons","t":1446900.0,"ha":56614.0,"yield":25557.3}],"2002":[{"name":"Sugar cane","t":16016757.0,"ha":135890.0,"yield":117865.6},{"name":"Tomatoes","t":6777875.0,"ha":191171.0,"yield":35454.5},{"name":"Wheat","t":6624868.0,"ha":1029592.0,"yield":6434.5},{"name":"Maize (corn)","t":6430962.0,"ha":828132.0,"yield":7765.6},{"name":"Rice","t":6105456.0,"ha":650286.0,"yield":9388.9},{"name":"Sugar beet","t":3168311.0,"ha":64622.0,"yield":49028.4},{"name":"Raw milk of buffalo","t":2087157.0,"ha":0.0,"yield":null},{"name":"Raw milk of cattle","t":1996892.0,"ha":0.0,"yield":null},{"name":"Potatoes","t":1985317.0,"ha":82590.0,"yield":24038.2},{"name":"Oranges","t":1808579.0,"ha":83576.0,"yield":21639.9},{"name":"Watermelons","t":1720663.0,"ha":72037.0,"yield":23885.8},{"name":"Raw cane or beet sugar (centrifugal only)","t":1555000.0,"ha":0.0,"yield":null}],"2003":[{"name":"Sugar cane","t":16245460.0,"ha":137485.0,"yield":118161.7},{"name":"Tomatoes","t":7140198.0,"ha":192976.0,"yield":37000.4},{"name":"Wheat","t":6844692.0,"ha":1053016.0,"yield":6500.1},{"name":"Maize (corn)","t":6530427.0,"ha":834103.0,"yield":7829.3},{"name":"Rice","t":6176266.0,"ha":633570.0,"yield":9748.4},{"name":"Sugar beet","t":2691515.0,"ha":55178.0,"yield":48778.8},{"name":"Raw milk of cattle","t":2597644.0,"ha":0.0,"yield":null},{"name":"Raw milk of buffalo","t":2549581.0,"ha":0.0,"yield":null},{"name":"Potatoes","t":2039351.0,"ha":82850.0,"yield":24615.0},{"name":"Oranges","t":1767710.0,"ha":83052.0,"yield":21284.4},{"name":"Watermelons","t":1705038.0,"ha":70199.0,"yield":24288.6},{"name":"Raw cane or beet sugar (centrifugal only)","t":1565000.0,"ha":0.0,"yield":null}],"2004":[{"name":"Sugar cane","t":16230438.0,"ha":135309.0,"yield":119950.9},{"name":"Tomatoes","t":7640818.0,"ha":195164.0,"yield":39150.8},{"name":"Wheat","t":7177855.0,"ha":1094741.0,"yield":6556.7},{"name":"Rice","t":6352370.0,"ha":645670.0,"yield":9838.4},{"name":"Maize (corn)","t":6236140.0,"ha":788520.0,"yield":7908.7},{"name":"Sugar beet","t":2860547.0,"ha":59236.0,"yield":48290.7},{"name":"Potatoes","t":2546610.0,"ha":104180.0,"yield":24444.3},{"name":"Raw milk of cattle","t":2282001.0,"ha":0.0,"yield":null},{"name":"Raw milk of buffalo","t":2266771.0,"ha":0.0,"yield":null},{"name":"Oranges","t":1850025.0,"ha":83214.0,"yield":22232.1},{"name":"Watermelons","t":1588528.0,"ha":63508.0,"yield":25013.0},{"name":"Raw cane or beet sugar (centrifugal only)","t":1489000.0,"ha":0.0,"yield":null}],"2005":[{"name":"Sugar cane","t":16317320.0,"ha":134980.0,"yield":120886.9},{"name":"Wheat","t":8140960.0,"ha":1253820.0,"yield":6492.9},{"name":"Tomatoes","t":7600000.0,"ha":195000.0,"yield":38974.4},{"name":"Maize (corn)","t":7085190.0,"ha":868210.0,"yield":8160.7},{"name":"Rice","t":6125300.0,"ha":613300.0,"yield":9987.4},{"name":"Sugar beet","t":3429535.0,"ha":70305.0,"yield":48780.8},{"name":"Potatoes","t":3167430.0,"ha":126280.0,"yield":25082.6},{"name":"Raw milk of cattle","t":2802268.0,"ha":0.0,"yield":null},{"name":"Raw milk of buffalo","t":2300000.0,"ha":0.0,"yield":null},{"name":"Oranges","t":1940420.0,"ha":84520.0,"yield":22958.1},{"name":"Watermelons","t":1874110.0,"ha":70980.0,"yield":26403.4},{"name":"Raw cane or beet sugar (centrifugal only)","t":1628000.0,"ha":0.0,"yield":null}],"2006":[{"name":"Sugar cane","t":16656330.0,"ha":137260.0,"yield":121348.8},{"name":"Tomatoes","t":8576070.0,"ha":220110.0,"yield":38962.7},{"name":"Wheat","t":8274230.0,"ha":1286750.0,"yield":6430.3},{"name":"Rice","t":6755000.0,"ha":670470.0,"yield":10075.0},{"name":"Maize (corn)","t":6374300.0,"ha":761524.0,"yield":8370.5},{"name":"Sugar beet","t":3904970.0,"ha":78317.0,"yield":49861.1},{"name":"Raw milk of cattle","t":2980065.0,"ha":0.0,"yield":null},{"name":"Raw milk of buffalo","t":2679000.0,"ha":0.0,"yield":null},{"name":"Potatoes","t":2312790.0,"ha":92480.0,"yield":25008.5},{"name":"Oranges","t":2120050.0,"ha":87830.0,"yield":24138.1},{"name":"Watermelons","t":2025190.0,"ha":69100.0,"yield":29308.1},{"name":"Raw cane or beet sugar (centrifugal only)","t":1635000.0,"ha":0.0,"yield":null}],"2007":[{"name":"Sugar cane","t":17014272.0,"ha":140783.0,"yield":120854.6},{"name":"Tomatoes","t":8639024.0,"ha":225627.0,"yield":38289.0},{"name":"Wheat","t":7379000.0,"ha":1140979.0,"yield":6467.3},{"name":"Rice","t":6876830.0,"ha":704054.0,"yield":9767.5},{"name":"Maize (corn)","t":6243220.0,"ha":775910.0,"yield":8046.3},{"name":"Sugar beet","t":5458210.0,"ha":104331.0,"yield":52316.3},{"name":"Raw milk of cattle","t":3187317.0,"ha":0.0,"yield":null},{"name":"Potatoes","t":2760460.0,"ha":107950.0,"yield":25571.7},{"name":"Raw milk of buffalo","t":2609821.0,"ha":0.0,"yield":null},{"name":"Oranges","t":2054626.0,"ha":89340.0,"yield":22997.8},{"name":"Watermelons","t":1912991.0,"ha":64000.0,"yield":29890.5},{"name":"Raw cane or beet sugar (centrifugal only)","t":1895000.0,"ha":0.0,"yield":null}],"2008":[{"name":"Sugar cane","t":16470221.0,"ha":135908.0,"yield":121186.5},{"name":"Tomatoes","t":9204097.0,"ha":240174.0,"yield":38322.6},{"name":"Wheat","t":7977051.0,"ha":1226651.0,"yield":6503.1},{"name":"Maize (corn)","t":7401412.0,"ha":936254.0,"yield":7905.3},{"name":"Rice","t":7253373.0,"ha":745092.0,"yield":9734.9},{"name":"Sugar beet","t":5132589.0,"ha":108220.0,"yield":47427.4},{"name":"Potatoes","t":3567050.0,"ha":137517.0,"yield":25939.0},{"name":"Raw milk of cattle","t":3211364.0,"ha":0.0,"yield":null},{"name":"Raw milk of buffalo","t":2640638.0,"ha":0.0,"yield":null},{"name":"Oranges","t":2138425.0,"ha":93339.0,"yield":22910.3},{"name":"Onions and shallots, dry (excluding dehydrated)","t":1948937.0,"ha":52833.0,"yield":36888.6},{"name":"Raw cane or beet sugar (centrifugal only)","t":1763000.0,"ha":0.0,"yield":null}],"2009":[{"name":"Sugar cane","t":15482170.0,"ha":133019.0,"yield":116390.7},{"name":"Tomatoes","t":10278539.0,"ha":251838.0,"yield":40814.1},{"name":"Wheat","t":8522995.0,"ha":1335295.0,"yield":6382.9},{"name":"Maize (corn)","t":7686091.0,"ha":983081.0,"yield":7818.4},{"name":"Rice","t":5520482.0,"ha":575467.0,"yield":9593.0},{"name":"Sugar beet","t":5333513.0,"ha":111130.0,"yield":47993.5},{"name":"Potatoes","t":3659284.0,"ha":138483.0,"yield":26424.1},{"name":"Raw milk of cattle","t":2803340.0,"ha":0.0,"yield":null},{"name":"Raw milk of buffalo","t":2696662.0,"ha":0.0,"yield":null},{"name":"Oranges","t":2372257.0,"ha":98519.0,"yield":24079.2},{"name":"Onions and shallots, dry (excluding dehydrated)","t":2128580.0,"ha":59781.0,"yield":35606.3},{"name":"Raw cane or beet sugar (centrifugal only)","t":1749000.0,"ha":0.0,"yield":null}],"2010":[{"name":"Sugar cane","t":15708879.0,"ha":134538.0,"yield":116761.7},{"name":"Tomatoes","t":8544993.0,"ha":216385.0,"yield":39489.8},{"name":"Sugar beet","t":7840304.0,"ha":134538.0,"yield":58275.8},{"name":"Wheat","t":7177399.0,"ha":1287627.0,"yield":5574.1},{"name":"Maize (corn)","t":7041099.0,"ha":968519.0,"yield":7270.0},{"name":"Rice","t":4329503.0,"ha":459525.0,"yield":9421.7},{"name":"Potatoes","t":3643217.0,"ha":140550.0,"yield":25921.1},{"name":"Raw milk of cattle","t":2995329.0,"ha":0.0,"yield":null},{"name":"Raw milk of buffalo","t":2653242.0,"ha":0.0,"yield":null},{"name":"Oranges","t":2401015.0,"ha":101263.0,"yield":23710.7},{"name":"Onions and shallots, dry (excluding dehydrated)","t":2208078.0,"ha":61535.0,"yield":35883.3},{"name":"Raw cane or beet sugar (centrifugal only)","t":2084000.0,"ha":0.0,"yield":null}],"2011":[{"name":"Sugar cane","t":15765213.0,"ha":136709.0,"yield":115319.5},{"name":"Wheat","t":8407126.0,"ha":1284946.0,"yield":6542.8},{"name":"Tomatoes","t":8105263.0,"ha":212446.0,"yield":38152.1},{"name":"Sugar beet","t":7486101.0,"ha":151996.0,"yield":49252.0},{"name":"Maize (corn)","t":6876473.0,"ha":888329.0,"yield":7740.9},{"name":"Rice","t":5675027.0,"ha":593185.0,"yield":9567.0},{"name":"Potatoes","t":4338431.0,"ha":164141.0,"yield":26431.1},{"name":"Raw milk of cattle","t":3107169.0,"ha":0.0,"yield":null},{"name":"Oranges","t":2577720.0,"ha":110421.0,"yield":23344.5},{"name":"Raw milk of buffalo","t":2568139.0,"ha":0.0,"yield":null},{"name":"Onions and shallots, dry (excluding dehydrated)","t":2304207.0,"ha":63723.0,"yield":36159.7},{"name":"Raw cane or beet sugar (centrifugal only)","t":2024000.0,"ha":0.0,"yield":null}],"2012":[{"name":"Sugar cane","t":15550000.0,"ha":136920.0,"yield":113570.0},{"name":"Sugar beet","t":9126058.0,"ha":177978.0,"yield":51276.3},{"name":"Wheat","t":8795483.0,"ha":1336234.0,"yield":6582.3},{"name":"Tomatoes","t":8625219.0,"ha":216395.0,"yield":39858.7},{"name":"Maize (corn)","t":8093646.0,"ha":1041345.0,"yield":7772.3},{"name":"Rice","t":5911086.0,"ha":620285.0,"yield":9529.6},{"name":"Potatoes","t":4758040.0,"ha":177188.0,"yield":26853.1},{"name":"Raw milk of cattle","t":3154042.0,"ha":0.0,"yield":null},{"name":"Oranges","t":2786397.0,"ha":118731.0,"yield":23468.2},{"name":"Raw milk of buffalo","t":2564643.0,"ha":0.0,"yield":null},{"name":"Raw cane or beet sugar (centrifugal only)","t":2057000.0,"ha":0.0,"yield":null},{"name":"Onions and shallots, dry (excluding dehydrated)","t":2024881.0,"ha":58089.0,"yield":34858.3}],"2013":[{"name":"Sugar cane","t":15780005.0,"ha":138244.0,"yield":114146.0},{"name":"Sugar beet","t":10044266.0,"ha":193405.0,"yield":51933.8},{"name":"Wheat","t":9460200.0,"ha":1418708.0,"yield":6668.2},{"name":"Tomatoes","t":8290551.0,"ha":205276.0,"yield":40387.3},{"name":"Maize (corn)","t":7956593.0,"ha":1030339.0,"yield":7722.3},{"name":"Rice","t":5724106.0,"ha":597099.0,"yield":9586.5},{"name":"Potatoes","t":4265178.0,"ha":160179.0,"yield":26627.6},{"name":"Raw milk of cattle","t":2908071.0,"ha":0.0,"yield":null},{"name":"Oranges","t":2855022.0,"ha":125597.0,"yield":22731.6},{"name":"Raw milk of buffalo","t":2522832.0,"ha":0.0,"yield":null},{"name":"Raw cane or beet sugar (centrifugal only)","t":2085000.0,"ha":0.0,"yield":null},{"name":"Watermelons","t":1594700.0,"ha":46974.0,"yield":33948.6}],"2014":[{"name":"Sugar cane","t":16055013.0,"ha":139451.0,"yield":115130.1},{"name":"Sugar beet","t":11045639.0,"ha":211806.0,"yield":52149.8},{"name":"Wheat","t":8800000.0,"ha":1425060.0,"yield":6175.2},{"name":"Tomatoes","t":8288043.0,"ha":214016.0,"yield":38726.3},{"name":"Maize (corn)","t":8059906.0,"ha":1039241.0,"yield":7755.6},{"name":"Rice","t":5467392.0,"ha":573704.0,"yield":9530.0},{"name":"Potatoes","t":4611065.0,"ha":172005.0,"yield":26807.7},{"name":"Oranges","t":3135931.0,"ha":126399.0,"yield":24809.8},{"name":"Raw milk of buffalo","t":2923025.0,"ha":0.0,"yield":null},{"name":"Raw milk of cattle","t":2552488.0,"ha":0.0,"yield":null},{"name":"Onions and shallots, dry (excluding dehydrated)","t":2505189.0,"ha":68487.0,"yield":36579.0},{"name":"Raw cane or beet sugar (centrifugal only)","t":2114000.0,"ha":0.0,"yield":null}],"2015":[{"name":"Sugar cane","t":15903336.0,"ha":137864.0,"yield":115355.2},{"name":"Sugar beet","t":11982946.0,"ha":233168.0,"yield":51391.9},{"name":"Wheat","t":9607736.0,"ha":1457506.0,"yield":6591.9},{"name":"Maize (corn)","t":7803183.0,"ha":1060996.0,"yield":7354.6},{"name":"Tomatoes","t":7737827.0,"ha":196853.0,"yield":39307.6},{"name":"Potatoes","t":4955445.0,"ha":183776.0,"yield":26964.6},{"name":"Rice","t":4817964.0,"ha":510853.0,"yield":9431.2},{"name":"Oranges","t":3351307.0,"ha":131335.0,"yield":25517.2},{"name":"Onions and shallots, dry (excluding dehydrated)","t":3049607.0,"ha":83042.0,"yield":36723.7},{"name":"Raw milk of cattle","t":2729199.0,"ha":0.0,"yield":null},{"name":"Raw cane or beet sugar (centrifugal only)","t":2485000.0,"ha":0.0,"yield":null},{"name":"Raw milk of buffalo","t":2394158.0,"ha":0.0,"yield":null}],"2016":[{"name":"Sugar cane","t":15557508.0,"ha":136938.0,"yield":113609.9},{"name":"Sugar beet","t":11209160.0,"ha":235187.0,"yield":47660.6},{"name":"Wheat","t":9342538.0,"ha":1408887.0,"yield":6631.1},{"name":"Maize (corn)","t":7817640.0,"ha":1027682.0,"yield":7607.1},{"name":"Tomatoes","t":7320714.0,"ha":184972.0,"yield":39577.4},{"name":"Rice","t":5308873.0,"ha":568688.0,"yield":9335.3},{"name":"Potatoes","t":4113441.0,"ha":158248.0,"yield":25993.6},{"name":"Oranges","t":2939084.0,"ha":116387.0,"yield":25252.7},{"name":"Raw milk of cattle","t":2630002.0,"ha":0.0,"yield":null},{"name":"Raw cane or beet sugar (centrifugal only)","t":2500000.0,"ha":0.0,"yield":null},{"name":"Onions and shallots, dry (excluding dehydrated)","t":2458618.0,"ha":69425.0,"yield":35414.0},{"name":"Raw milk of buffalo","t":2334293.0,"ha":0.0,"yield":null}],"2017":[{"name":"Sugar cane","t":15382211.0,"ha":137074.0,"yield":112218.3},{"name":"Sugar beet","t":10860921.0,"ha":219908.0,"yield":49388.5},{"name":"Maize (corn)","t":8542635.0,"ha":1096680.0,"yield":7789.5},{"name":"Wheat","t":8421071.0,"ha":1227611.0,"yield":6859.7},{"name":"Tomatoes","t":6729004.0,"ha":166206.0,"yield":40485.9},{"name":"Rice","t":4960662.0,"ha":549688.0,"yield":9024.5},{"name":"Potatoes","t":4841040.0,"ha":174311.0,"yield":27772.4},{"name":"Oranges","t":3147545.0,"ha":128931.0,"yield":24412.6},{"name":"Onions and shallots, dry (excluding dehydrated)","t":2965218.0,"ha":81429.0,"yield":36414.8},{"name":"Raw milk of cattle","t":2961482.0,"ha":0.0,"yield":null},{"name":"Raw cane or beet sugar (centrifugal only)","t":2550000.0,"ha":0.0,"yield":null},{"name":"Raw milk of buffalo","t":2351119.0,"ha":0.0,"yield":null}],"2018":[{"name":"Sugar cane","t":15823103.0,"ha":137572.0,"yield":115016.9},{"name":"Sugar beet","t":10377371.0,"ha":207020.0,"yield":50127.4},{"name":"Wheat","t":8348629.0,"ha":1326401.0,"yield":6294.2},{"name":"Tomatoes","t":6777754.0,"ha":174802.0,"yield":38773.9},{"name":"Maize (corn)","t":5111236.0,"ha":680025.0,"yield":7516.2},{"name":"Potatoes","t":4960062.0,"ha":171461.0,"yield":28928.2},{"name":"Rice","t":3123708.0,"ha":361075.0,"yield":8651.1},{"name":"Oranges","t":3085986.0,"ha":124577.0,"yield":24771.7},{"name":"Onions and shallots, dry (excluding dehydrated)","t":3067214.0,"ha":85765.0,"yield":35763.0},{"name":"Raw milk of cattle","t":2881549.0,"ha":0.0,"yield":null},{"name":"Raw cane or beet sugar (centrifugal only)","t":2600000.0,"ha":0.0,"yield":null},{"name":"Raw milk of buffalo","t":2211511.0,"ha":0.0,"yield":null}],"2019":[{"name":"Sugar cane","t":15335972.0,"ha":138315.0,"yield":110877.1},{"name":"Sugar beet","t":12247170.0,"ha":254308.0,"yield":48158.8},{"name":"Wheat","t":8558807.0,"ha":1316678.0,"yield":6500.3},{"name":"Maize (corn)","t":7593140.0,"ha":1533571.0,"yield":4951.3},{"name":"Tomatoes","t":6814460.0,"ha":174730.0,"yield":38999.9},{"name":"Potatoes","t":5200563.0,"ha":177569.0,"yield":29287.6},{"name":"Rice","t":4804296.0,"ha":548546.0,"yield":8758.2},{"name":"Raw milk of cattle","t":3967000.0,"ha":0.0,"yield":null},{"name":"Onions and shallots, dry (excluding dehydrated)","t":3077316.0,"ha":85781.0,"yield":35874.1},{"name":"Oranges","t":3067630.0,"ha":122705.0,"yield":25000.0},{"name":"Raw cane or beet sugar (centrifugal only)","t":2453864.0,"ha":0.0,"yield":null},{"name":"Dates","t":1644210.0,"ha":49825.0,"yield":32999.7}],"2020":[{"name":"Sugar cane","t":15860450.0,"ha":217625.0,"yield":72879.7},{"name":"Sugar beet","t":10284000.0,"ha":141235.0,"yield":72814.8},{"name":"Wheat","t":9101785.0,"ha":1429684.0,"yield":6366.3},{"name":"Maize (corn)","t":7593175.0,"ha":976401.0,"yield":7776.7},{"name":"Potatoes","t":6786340.0,"ha":275640.0,"yield":24620.3},{"name":"Tomatoes","t":6493950.0,"ha":159668.0,"yield":40671.6},{"name":"Rice","t":4804000.0,"ha":499361.0,"yield":9620.3},{"name":"Raw milk of cattle","t":4281000.0,"ha":0.0,"yield":null},{"name":"Oranges","t":3966200.0,"ha":180087.0,"yield":22023.8},{"name":"Onions and shallots, dry (excluding dehydrated)","t":3199250.0,"ha":90084.0,"yield":35514.1},{"name":"Raw cane or beet sugar (centrifugal only)","t":2281934.0,"ha":0.0,"yield":null},{"name":"Meat of chickens, fresh or chilled","t":2034000.0,"ha":0.0,"yield":null}],"2021":[{"name":"Sugar cane","t":15959305.0,"ha":143857.0,"yield":110938.7},{"name":"Sugar beet","t":14195489.0,"ha":286879.0,"yield":49482.5},{"name":"Wheat","t":9842410.9,"ha":1436738.0,"yield":6850.5},{"name":"Maize (corn)","t":8035715.0,"ha":1026585.0,"yield":7827.6},{"name":"Tomatoes","t":6389295.0,"ha":149956.0,"yield":42607.8},{"name":"Potatoes","t":6273931.0,"ha":211156.0,"yield":29712.3},{"name":"Raw milk of cattle","t":4794000.0,"ha":0.0,"yield":null},{"name":"Rice","t":4241894.0,"ha":464228.0,"yield":9137.5},{"name":"Onions and shallots, dry (excluding dehydrated)","t":3575245.0,"ha":101228.0,"yield":35318.7},{"name":"Oranges","t":3173430.0,"ha":138542.0,"yield":22905.9},{"name":"Raw cane or beet sugar (centrifugal only)","t":2720000.0,"ha":0.0,"yield":null},{"name":"Meat of chickens, fresh or chilled","t":2403000.0,"ha":0.0,"yield":null}],"2022":[{"name":"Sugar cane","t":15564534.0,"ha":140018.0,"yield":111161.0},{"name":"Sugar beet","t":12534816.0,"ha":251228.0,"yield":49894.2},{"name":"Wheat","t":9622993.0,"ha":1436510.0,"yield":6698.9},{"name":"Potatoes","t":7210464.0,"ha":245729.0,"yield":29343.2},{"name":"Maize (corn)","t":6857490.0,"ha":913318.0,"yield":7508.3},{"name":"Tomatoes","t":6367592.0,"ha":157702.0,"yield":40377.4},{"name":"Raw milk of cattle","t":5207000.0,"ha":0.0,"yield":null},{"name":"Rice","t":4300578.0,"ha":482953.0,"yield":8904.8},{"name":"Onions and shallots, dry (excluding dehydrated)","t":3623617.0,"ha":100918.0,"yield":35906.5},{"name":"Oranges","t":3159793.0,"ha":144908.0,"yield":21805.5},{"name":"Raw cane or beet sugar (centrifugal only)","t":2460000.0,"ha":0.0,"yield":null},{"name":"Meat of chickens, fresh or chilled","t":2028117.0,"ha":0.0,"yield":null}],"2023":[{"name":"Sugar cane","t":14252296.0,"ha":132815.0,"yield":107309.4},{"name":"Sugar beet","t":14058070.0,"ha":276721.0,"yield":50802.3},{"name":"Wheat","t":9065380.0,"ha":1337698.0,"yield":6776.9},{"name":"Potatoes","t":8572519.0,"ha":272689.0,"yield":31437.0},{"name":"Maize (corn)","t":7446859.0,"ha":976832.0,"yield":7623.5},{"name":"Tomatoes","t":7115604.0,"ha":165870.0,"yield":42898.7},{"name":"Rice","t":6228827.0,"ha":680530.0,"yield":9152.9},{"name":"Raw milk of cattle","t":4445000.0,"ha":0.0,"yield":null},{"name":"Oranges","t":3471724.0,"ha":147179.0,"yield":23588.4},{"name":"Onions and shallots, dry (excluding dehydrated)","t":3373679.0,"ha":93849.0,"yield":35947.9},{"name":"Raw cane or beet sugar (centrifugal only)","t":2850000.0,"ha":0.0,"yield":null},{"name":"Meat of chickens, fresh or chilled","t":2175161.0,"ha":0.0,"yield":null}],"2024":[{"name":"Sugar beet","t":13880842.1,"ha":264840.0,"yield":52412.2},{"name":"Sugar cane","t":13314259.5,"ha":124299.0,"yield":107114.8},{"name":"Wheat","t":9400000.0,"ha":1386892.0,"yield":6777.7},{"name":"Potatoes","t":8082290.8,"ha":268565.0,"yield":30094.4},{"name":"Tomatoes","t":7521071.3,"ha":175397.0,"yield":42880.3},{"name":"Maize (corn)","t":7206000.0,"ha":950000.0,"yield":7585.3},{"name":"Rice","t":6430000.0,"ha":704158.0,"yield":9131.5},{"name":"Raw milk of cattle","t":4815333.3,"ha":0.0,"yield":null},{"name":"Oranges","t":4200000.0,"ha":173711.0,"yield":24178.1},{"name":"Onions and shallots, dry (excluding dehydrated)","t":3439646.0,"ha":97257.0,"yield":35366.6},{"name":"Meat of chickens, fresh or chilled","t":2598603.5,"ha":0.0,"yield":null},{"name":"Mangoes, guavas and mangosteens","t":1863396.0,"ha":167276.0,"yield":11139.6}]},"generated":"2026-12-09","sources":[["FAOSTAT, crops and livestock products (QCL), Egypt","Production in tonnes and harvested area in hectares, 2000-2024","https://www.fao.org/faostat/en/#data/QCL"],["FAOSTAT, land use (RL), Egypt","Land equipped for irrigation and its share of cropland, 2000-2023","https://www.fao.org/faostat/en/#data/RL"],["World Bank, World Development Indicators","Population, total and arable land as a share of land area","https://databank.worldbank.org/source/world-development-indicators"],["NASA POWER / MERRA-2","Mean temperature at 2 m, averaged over Egypt's grid points, 2000-2024","https://power.larc.nasa.gov/"]]};
+const fmtInt = (v) => v == null ? "-" : Math.round(v).toLocaleString("en-US");
+const fmt1 = (v) => v == null ? "-" : v.toLocaleString("en-US", {maximumFractionDigits:1, minimumFractionDigits:1});
+const fmtCompact = (v) => {
+  if (v == null) return "-";
+  const a = Math.abs(v);
+  if (a >= 1e9) return (v/1e9).toFixed(2) + "bn";
+  if (a >= 1e6) return (v/1e6).toFixed(1) + "m";
+  if (a >= 1e3) return (v/1e3).toFixed(0) + "k";
+  return String(Math.round(v));
+};
+// A series value at the selected year, falling back to the most recent earlier year,
+// because FAO land use ends in 2023 and the World Bank arable series in 2023.
+function latest(series, year) {
+  for (let y = year; y >= DATA.first; y--) {
+    const v = series[String(y)];
+    if (v != null) return [v, y];
+  }
+  return [null, null];
+}
+const asOf = (y, year) => (y != null && y !== year) ? ` as of <b>${y}</b>` : "";
+// Charts are drawn at the width they will be shown at, so their labels stay the same
+// size on a phone as on a desktop instead of shrinking with the viewBox.
+const W = host => {
+  const cw = host && host.clientWidth ? Math.round(host.clientWidth) : 0;
+  return Math.max(300, Math.min(720, cw || Math.round(window.innerWidth - 76)));
+};
+const NS = "http://www.w3.org/2000/svg";
+function el(name, attrs) {
+  const node = document.createElementNS(NS, name);
+  for (const k in attrs) node.setAttribute(k, attrs[k]);
+  return node;
+}
+function svgRoot(width, height) {
+  const svg = el("svg", {viewBox: `0 0 ${width} ${height}`, role: "img"});
+  svg.setAttribute("preserveAspectRatio", "xMidYMid meet");
+  return svg;
+}
+// A line chart over the shared year axis.
+function lineChart(host, series, opts) {
+  const width = W(host);
+  const o = Object.assign({w: width, h: width < 480 ? 240 : 300,
+    pad: {l: Math.max(36, Math.round(width * 0.09)), r: 16, t: 16, b: 28},
+    yMin: null, yMax: null, area: false}, opts || {});
+  host.textContent = "";
+  const svg = svgRoot(o.w, o.h);
+  const innerW = o.w - o.pad.l - o.pad.r, innerH = o.h - o.pad.t - o.pad.b;
+  const years = DATA.years;
+  let vals = [];
+  series.forEach(s => { for (const y of years) { const v = s.data[String(y)]; if (v != null) vals.push(v); } });
+  let lo = o.yMin != null ? o.yMin : Math.min(...vals);
+  let hi = o.yMax != null ? o.yMax : Math.max(...vals);
+  if (lo === hi) { lo -= 1; hi += 1; }
+  const span = hi - lo;
+  const floor = o.yMin != null ? o.yMin : null;
+  const padded = lo - span * 0.06;
+  lo = (floor != null && padded < floor) ? floor : padded;
+  hi += span * 0.06;
+  const X = (y) => o.pad.l + (years.indexOf(y) / (years.length - 1)) * innerW;
+  const Y = (v) => o.pad.t + innerH - ((v - lo) / (hi - lo)) * innerH;
+  // horizontal grid + y labels
+  for (let i = 0; i <= 4; i++) {
+    const v = lo + (hi - lo) * i / 4, y = Y(v);
+    svg.appendChild(el("line", {x1: o.pad.l, x2: o.pad.l + innerW, y1: y, y2: y, class: "grid-line"}));
+    const t = el("text", {x: o.pad.l - 8, y: y + 4, "text-anchor": "end", class: "tick"});
+    t.textContent = o.tick ? o.tick(v) : fmtCompact(v);
+    svg.appendChild(t);
+  }
+  // x labels
+  [years[0], years[Math.floor(years.length/2)], years[years.length-1]].forEach((y, i) => {
+    const t = el("text", {x: X(y), y: o.h - 8, "text-anchor": i === 0 ? "start" : (i === 2 ? "end" : "middle"), class: "tick"});
+    t.textContent = y;
+    svg.appendChild(t);
+  });
+  const lastVals = series.map(s => {
+    const ly = [...years].reverse().find(y => s.data[String(y)] != null);
+    return ly == null ? null : s.data[String(ly)];
+  });
+  series.forEach((s, i) => {
+    let d = "", started = false;
+    for (const y of years) {
+      const v = s.data[String(y)];
+      if (v == null) { started = false; continue; }
+      d += (started ? " L" : " M") + X(y).toFixed(1) + " " + Y(v).toFixed(1);
+      started = true;
+    }
+    if (o.area && d) {
+      const firstY = years.find(y => s.data[String(y)] != null), lastY = [...years].reverse().find(y => s.data[String(y)] != null);
+      const area = d + ` L${X(lastY).toFixed(1)} ${Y(lo).toFixed(1)} L${X(firstY).toFixed(1)} ${Y(lo).toFixed(1)} Z`;
+      svg.appendChild(el("path", {d: area, fill: s.color, opacity: "0.10"}));
+    }
+    svg.appendChild(el("path", {d: d.trim(), fill: "none", stroke: s.color, "stroke-width": s.width || 2.4, "stroke-linejoin": "round", "stroke-linecap": "round"}));
+    // last point marker + label
+    const lastYr = [...years].reverse().find(y => s.data[String(y)] != null);
+    if (lastYr != null) {
+      const v = s.data[String(lastYr)];
+      svg.appendChild(el("circle", {cx: X(lastYr), cy: Y(v), r: 4, fill: s.color}));
+      const crowded = lastVals.some((ov, j) => j !== i && ov != null && Math.abs(Y(ov) - Y(v)) < 18);
+      const topEdge = Y(v) - 12 < o.pad.t + 10;
+      const below = (crowded && v < Math.max(...lastVals.filter(x => x != null))) || topEdge;
+      const lab = el("text", {x: X(lastYr) - 8, y: Y(v) + (below ? 20 : -12), "text-anchor": "end", class: "lbl", style: "fill:" + s.color});
+      lab.textContent = s.label ? s.label(v) : fmtCompact(v);
+      svg.appendChild(lab);
+    }
+  });
+  host.appendChild(svg);
+}
+// Horizontal bars, one per crop, for the selected year and basis.
+function barChart(host, rows, basis) {
+  host.textContent = "";
+  const w = W(host), rowH = 30;
+  const pad = {l: Math.round(Math.min(210, w * 0.44)), r: Math.round(Math.min(70, w * 0.16)), t: 6, b: 6};
+  const h = pad.t + pad.b + rows.length * rowH;
+  const svg = svgRoot(w, h);
+  const innerW = w - pad.l - pad.r;
+  const max = Math.max(...rows.map(r => r[basis] || 0));
+  rows.forEach((r, i) => {
+    const v = r[basis] || 0;
+    const y = pad.t + i * rowH;
+    const bw = max > 0 ? Math.max(2, (v / max) * innerW) : 0;
+    const label = el("text", {x: pad.l - 10, y: y + rowH / 2 + 4, "text-anchor": "end", class: "tick", style: "font-size:11.5px;fill:#3d5b49"});
+    const maxChars = Math.max(14, Math.floor(pad.l / 5.6));
+    label.textContent = r.name.length > maxChars ? r.name.slice(0, maxChars - 1) + "…" : r.name;
+    svg.appendChild(label);
+    const bar = el("rect", {x: pad.l, y: y + 5, width: bw, height: rowH - 12, rx: 3, fill: i === 0 ? "#1f4a32" : "#3d5b49", opacity: i === 0 ? "1" : "0.55", class: "bar"});
+    svg.appendChild(bar);
+    const val = el("text", {x: pad.l + bw + 8, y: y + rowH / 2 + 4, class: "tick", style: "font-size:11.5px;fill:#1f4a32;font-weight:600"});
+    val.textContent = basis === "t" ? fmtCompact(v) + " t" : basis === "ha" ? fmtCompact(v) + " ha" : fmtInt(v) + " kg/ha";
+    svg.appendChild(val);
+  });
+  host.appendChild(svg);
+}
+function sparkBars(host, data, opts) {
+  // temperature: line plus anomaly bars around the mean
+  const width = W(host);
+  const o = Object.assign({w: width, h: width < 480 ? 240 : 300}, opts || {});
+  host.textContent = "";
+  const pad = {l: Math.max(34, Math.round(width * 0.08)), r: 16, t: 16, b: 28};
+  const svg = svgRoot(o.w, o.h);
+  const innerW = o.w - pad.l - pad.r, innerH = o.h - pad.t - pad.b;
+  const years = DATA.years.filter(y => data[String(y)] != null);
+  const vals = years.map(y => data[String(y)]);
+  const mean = vals.reduce((a, b) => a + b, 0) / vals.length;
+  const lo = Math.min(...vals, mean) - 0.4, hi = Math.max(...vals, mean) + 0.4;
+  const X = (y) => pad.l + (years.indexOf(y) / (years.length - 1)) * innerW;
+  const Y = (v) => pad.t + innerH - ((v - lo) / (hi - lo)) * innerH;
+  const zero = Y(mean);
+  svg.appendChild(el("line", {x1: pad.l, x2: pad.l + innerW, y1: zero, y2: zero, stroke: "#a57728", "stroke-width": 1, "stroke-dasharray": "4 3"}));
+  const bw = Math.max(2, innerW / years.length - 3);
+  years.forEach(y => {
+    const v = data[String(y)];
+    const top = v >= mean ? Y(v) : zero, hgt = Math.abs(Y(v) - zero);
+    svg.appendChild(el("rect", {x: X(y) - bw / 2, y: top, width: bw, height: Math.max(0.6, hgt), rx: 1.5,
+      fill: v >= mean ? "#a57728" : "#1f4a32", opacity: "0.22"}));
+  });
+  let d = "";
+  years.forEach((y, i) => { d += (i ? " L" : "M") + X(y).toFixed(1) + " " + Y(data[String(y)]).toFixed(1); });
+  svg.appendChild(el("path", {d, fill: "none", stroke: "#1f4a32", "stroke-width": 2.4, "stroke-linejoin": "round"}));
+  [lo, mean, hi].forEach(v => {
+    const t = el("text", {x: pad.l - 8, y: Y(v) + 4, "text-anchor": "end", class: "tick"});
+    t.textContent = v.toFixed(1) + "°";
+    svg.appendChild(t);
+  });
+  [years[0], years[Math.floor(years.length/2)], years[years.length-1]].forEach((y, i) => {
+    const t = el("text", {x: X(y), y: o.h - 8, "text-anchor": i === 0 ? "start" : (i === 2 ? "end" : "middle"), class: "tick"});
+    t.textContent = y;
+    svg.appendChild(t);
+  });
+  host.appendChild(svg);
+}
+function index(data, baseYear) {
+  const base = data[String(baseYear)];
+  const out = {};
+  for (const y in data) if (data[y] != null && base) out[y] = data[y] / base * 100;
+  return out;
+}
+function render(year, basis) {
+  document.getElementById("yearOut").textContent = year;
+  const slider = document.getElementById("year");
+  slider.setAttribute("aria-valuetext", String(year));
+  const y = String(year);
+  const p = DATA.production_t[y], pop = DATA.population[y];
+  const perCap = (p && pop) ? p * 1000 / pop : null;
+  const [irrShare, irrShareYear] = latest(DATA.irrigated_share_pct, year);
+  const [irrArea, irrAreaYear] = latest(DATA.irrigated_kha, year);
+  const [temp, tempYear] = latest(DATA.temp_c, year);
+  const [popV, popYear] = latest(DATA.population, year);
+  const cards = [
+    {k: "Crop and livestock output", v: fmtCompact(p), u: "t", d: deltaText(DATA.production_t, year)},
+    {k: "Harvested area", v: fmtCompact(DATA.area_ha[y]), u: "ha", d: deltaText(DATA.area_ha, year)},
+    {k: "Irrigated share of cropland", v: irrShare == null ? "-" : fmt1(irrShare), u: "%",
+     d: (irrArea == null ? "" : "<b>" + fmtInt(irrArea) + "</b> thousand ha equipped") + asOf(irrShareYear, year)},
+    {k: "Mean temperature", v: temp == null ? "-" : fmt1(temp), u: "°C", d: tempDelta(tempYear)},
+    {k: "Output per person", v: perCap == null ? "-" : fmtInt(perCap), u: "kg",
+     d: "population <b>" + (popV ? fmtCompact(popV) : "-") + "</b>" + asOf(popYear, year)}
+  ];
+  document.getElementById("cards").innerHTML = cards.map(c =>
+    `<div class="card"><div class="k">${c.k}</div><div class="v">${c.v}<span class="u">${c.u}</span></div><div class="d">${c.d || "&nbsp;"}</div></div>`
+  ).join("");
+  const rows = DATA.crops[y] || [];
+  document.getElementById("cropTitle").textContent = basis === "t" ? "Largest crops by output, " + year
+    : basis === "ha" ? "Largest crops by harvested area, " + year : "Highest crop yields, " + year;
+  barChart(document.getElementById("chart-crops"), rows, basis);
+}
+function deltaText(series, year) {
+  const now = series[String(year)], base = series[String(DATA.first)];
+  if (now == null || !base) return "";
+  const pct = (now / base - 1) * 100;
+  const sign = pct >= 0 ? "+" : "";
+  return `<b>${sign}${pct.toFixed(0)}%</b> since ${DATA.first}`;
+}
+function tempDelta(year) {
+  const vals = Object.values(DATA.temp_c);
+  const mean = vals.reduce((a, b) => a + b, 0) / vals.length;
+  const v = DATA.temp_c[String(year)];
+  if (v == null) return "";
+  const d = v - mean;
+  return `<b>${d >= 0 ? "+" : ""}${d.toFixed(2)}°C</b> against the ${DATA.first}-${DATA.last} mean`;
+}
+function drawAll() {
+  lineChart(document.getElementById("chart-index"), [
+    {data: index(DATA.production_t, DATA.first), color: "#1f4a32", label: v => Math.round(v)},
+    {data: index(DATA.population, DATA.first), color: "#a57728", label: v => Math.round(v)}
+  ], {yMin: 100, tick: v => Math.round(v)});
+  sparkBars(document.getElementById("chart-temp"), DATA.temp_c);
+  lineChart(document.getElementById("chart-arable"),
+    [{data: DATA.arable_pct, color: "#1f4a32", area: true, label: v => fmt1(v) + "%"}],
+    {yMin: 0, yMax: 4.5, h: 230, tick: v => v.toFixed(1) + "%"});
+  lineChart(document.getElementById("chart-irrigated"),
+    [{data: DATA.irrigated_share_pct, color: "#a57728", area: true, label: v => fmt1(v) + "%"}],
+    {yMin: 90, yMax: 100, h: 230, tick: v => v.toFixed(0) + "%"});
+  const perCap = {};
+  for (const y of DATA.years) {
+    const p = DATA.production_t[String(y)], pop = DATA.population[String(y)];
+    if (p && pop) perCap[String(y)] = p * 1000 / pop;
+  }
+  lineChart(document.getElementById("chart-percap"), [{data: perCap, color: "#1f4a32", area: true, label: v => fmtInt(v) + " kg"}], {yMin: 0});
+  render(Number(document.getElementById("year").value), document.querySelector(".seg button[aria-pressed=true]").dataset.basis);
+}
+
+function boot() {
+  const slider = document.getElementById("year");
+  slider.min = DATA.first; slider.max = DATA.last; slider.value = DATA.last;
+  let basis = "t";
+  const draw = () => render(Number(slider.value), basis);
+  slider.addEventListener("input", draw);
+  document.querySelectorAll(".seg button").forEach(btn => {
+    btn.addEventListener("click", () => {
+      basis = btn.dataset.basis;
+      document.querySelectorAll(".seg button").forEach(b => b.setAttribute("aria-pressed", String(b === btn)));
+      draw();
+    });
+  });
+  document.getElementById("sources").innerHTML = DATA.sources.map(s =>
+    `<tr><td data-label="Source">${s[0]}</td><td data-label="What it provides">${s[1]}</td>` +
+    `<td data-label="Link"><a href="${s[2]}" rel="noopener">${s[2].replace(/^https:\/\//, "")}</a></td></tr>`
+  ).join("");
+  drawAll();
+  let t;
+  window.addEventListener("resize", () => { clearTimeout(t); t = setTimeout(drawAll, 150); });
+}
+document.addEventListener("DOMContentLoaded", boot);
+</script>
+</body>
+</html>
