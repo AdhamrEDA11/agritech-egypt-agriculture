@@ -68,6 +68,8 @@ The codes above are the ones written in each file's own `Indicator Code` column.
 
 The World Bank country metadata file (`Metadata_Country_API_SP.POP.TOTL_DS2_en_csv_v2_40826`) supplied Egypt's region and income group for `Dim_Country`.
 
+That metadata download was not committed. `data/raw/world_bank/wb_country_metadata_egypt.csv` stands in for it: Egypt's row only, with country name, code, region and income group, rebuilt from the World Bank country API on 9 December 2026 (`https://api.worldbank.org/v2/country/EGY?format=json`). It is the one file in `data/raw/` that is not a download, and `scripts/reshape_raw.py` loads it as the ninth landing table. The original file covered every country; only Egypt is used.
+
 Used for: population growth, output per person, arable land, fertilizer intensity, agricultural emissions.
 
 ## 5. Soil property summaries
