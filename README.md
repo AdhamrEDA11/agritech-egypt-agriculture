@@ -276,3 +276,7 @@ They quote the same numbers at different precision. The Analysis & Design docume
 ---
 
 Adham Reda · data analyst · built in SQL Server and Power BI Desktop
+
+---
+
+Code in this repository is [MIT licensed](LICENSE). The written documents and images are © 2026 Adham Reda.
