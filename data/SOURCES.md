@@ -31,6 +31,8 @@ Used for: production, harvested area and yield trends, the 78 crops tracked, cro
 
 Elements: Area (1000 ha) and Share in Cropland (%). Items: Land area equipped for irrigation, Land area actually irrigated.
 
+Coverage differs by item: equipped for irrigation has 24 years (2000-2023), actually irrigated only 5 (2019-2023). Utilisation and the gap are available for 2019-2023 only.
+
 Used for: irrigation utilisation, the equipped-versus-actually-irrigated gap, cropland share.
 
 ## 3. NASA POWER / MERRA-2, monthly rainfall and temperature
@@ -38,12 +40,14 @@ Used for: irrigation utilisation, the equipped-versus-actually-irrigated gap, cr
 | | |
 | --- | --- |
 | Files | `data/raw/nasa_merra2_rainfall_monthly.csv`, `data/raw/nasa_merra2_temperature_monthly.csv` |
-| Rows | 6,659 each |
+| Rows | 6,650 data rows each (266 grid points x 25 years) |
 | Years | 2000-2024 |
-| Parameters | `PRECTOTCORR_SUM` (mm per month), `T2M` (degrees C at 2 m) |
+| Parameters | `PRECTOTCORR_SUM` (labelled mm/day in the file header; see the note below), `T2M` (degrees C at 2 m) |
 | Link | https://power.larc.nasa.gov/data-access-viewer/ |
 
 Monthly values for Egypt's grid points, downloaded from the NASA POWER Data Access Viewer. The file header records `-999` as the missing-value flag. The download is wide, one column per month; the tables loaded into SQL Server store it long, one row per grid point per month.
+
+Rainfall units are not settled by the files. The header says `mm/day`, but the values behave as monthly millimetres: each row's `ANN` column is the sum of its 12 monthly columns (about 32 mm a year averaged over the grid: 2000-2024 mean 31.87 mm, 2024 30.75 mm), which does not fit daily rates. The model treats the monthly values as mm per month and multiplies the monthly mean by 12 for an annual figure. The original NASA POWER request (parameter list and units options) is not in the repo, so this is inferred, not confirmed.
 
 Used for: rainfall and temperature trends, seasonality by month, anomalies against the 2000-2024 mean, the agriculture map.
 

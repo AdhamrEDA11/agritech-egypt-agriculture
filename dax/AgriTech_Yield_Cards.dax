@@ -1,23 +1,20 @@
 /*
 ========================================================
 AgriTech | Egypt | Production & Crops
-4 كروت الإنتاجية لكل محصول (Wheat / Maize / Rice / Other Crops)
-========================================================
-شرط أساسي: الكارت الرابع (Other Crops) محتاج العمود المحسوب
-Yield_Chart_Group في Dim_Item اللي اتفقنا عليه قبل كده. لو
-لسه معملتوش، ارجع لتعليمات العمود ده الأول قبل ما تستخدم آخر
-Measure في الملف ده.
+Yield cards: Wheat, Maize, Rice, Other Crops
 
-أسماء المحاصيل مأخوذة بالظبط من بياناتك الحقيقية (اتأكدت منها):
-"Wheat", "Maize (corn)", "Rice" - لاحظ "Maize (corn)" مش "Maize" بس
+The Other Crops card needs the calculated column Yield_Chart_Group in
+Dim_Item (see AgriTech_Production_Measures.dax).
+
+Item names are as in the data: "Wheat", "Maize (corn)", "Rice".
 ========================================================
 */
 
 DEFINE
 
 // ======================================================
-// القيم الرئيسية (الإنتاجية = إنتاج المحصول ÷ مساحته، مش AVERAGE
-// مباشر - نفس منطق P_Average_Yield_t_ha بالظبط بس لمحصول واحد محدد)
+// Yield = crop production / crop area, not a plain AVERAGE. Same logic as
+// P_Average_Yield_t_ha, for one crop.
 // ======================================================
 
 MEASURE 'measures_production'[P_Wheat_Yield_t_ha] =
@@ -42,8 +39,8 @@ RETURN
 DIVIDE(Prod, Area)
 
 MEASURE 'measures_production'[P_Other_Crops_Yield_t_ha] =
-// كل المحاصيل ماعدا Wheat/Maize/Rice/Sugar cane/Sugar beet مجمّعين
-// مع بعض - بيستخدم العمود المحسوب Yield_Chart_Group (مش Item)
+// All crops except Wheat, Maize, Rice, Sugar cane and Sugar beet, grouped
+// through the calculated column Yield_Chart_Group (not Item).
 VAR Y = [P_Selected_Crop_Year]
 VAR Prod = CALCULATE(SUM(Fact_Crops[Production_t]), REMOVEFILTERS(Dim_Year), Fact_Crops[YearNumber] = Y, Dim_Item[Yield_Chart_Group] = "Other Crops")
 VAR Area = CALCULATE(SUM(Fact_Crops[Area_Harvested_ha]), REMOVEFILTERS(Dim_Year), Fact_Crops[YearNumber] = Y, Dim_Item[Yield_Chart_Group] = "Other Crops")
@@ -52,7 +49,7 @@ DIVIDE(Prod, Area)
 
 
 // ======================================================
-// السنة اللي فاتت (لحساب YoY%)
+// Previous year, for YoY %.
 // ======================================================
 
 MEASURE 'measures_production'[P_Wheat_Yield_Previous_Year_t_ha] =
@@ -85,7 +82,7 @@ DIVIDE(Prod, Area)
 
 
 // ======================================================
-// نسبة التغيّر % وجملة "↑ x.x% vs 2023" الجاهزة لكل كارت
+// % change and the ready label for each card.
 // ======================================================
 
 MEASURE 'measures_production'[P_Wheat_Yield_YoY_Pct] =
@@ -129,7 +126,7 @@ IF(ISBLANK(G), "No prior-year comparison",
 
 
 // ======================================================
-// اختبار سريع قبل Update model
+// Quick check: run in DAX query view before updating the model.
 // ======================================================
 EVALUATE
 ROW(

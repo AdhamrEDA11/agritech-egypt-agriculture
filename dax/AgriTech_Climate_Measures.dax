@@ -1,31 +1,21 @@
 /*
 ========================================================
 AgriTech | Egypt | Climate & Agriculture
-Measure Table: 'measures_Climate & Agriculture'
-========================================================
-ملحوظة مهمة قبل أي حاجة: قسم "Climate & Production Insights"
-التحت في الصورة (4 كروت نصية) **مش محتاج Measures خالص**.
-اقرأهم تاني: "Temperature and agricultural production can be
-compared over the same annual timeline..." - ده نص شرح ثابت
-(Methodology note)، مش رقم بيتغيّر حسب السنة أو الفلتر. أنسب
-حاجة ليه فيجوال Text Box عادي تكتبه مرة واحدة يدوي، مش Measure.
-لو عملته Measure هيكون بس نفس الجملة الثابتة كل مرة - شغل زيادة
-من غير فايدة حقيقية. عشان كده مش هتلاقيه في الملف ده.
+Measure table: 'measures_Climate & Agriculture'
 
-ملحوظة تانية: لاحظت إن كارت "Agricultural Production" في الصورة
-مكتوب تحته "(Crops)" مش "(Climate)" زي باقي الكروت الأربعة - يعني
-سنته بتتحسب من Fact_Crops مش من بيانات المناخ. عشان كده عملتله
-Selected Year منفصل (C_Selected_Crop_Year) عن باقي الكروت.
+The "Climate & Production Insights" text boxes on the page are static
+text and need no measures.
+
+The Agricultural Production card is labelled (Crops), so its year comes
+from Fact_Crops through C_Selected_Crop_Year, separate from the climate year.
 ========================================================
 */
 
 DEFINE
 
 // ======================================================
-// 01. التحكم في السنة (Year Control)
-// سنتين منفصلتين: واحدة لبيانات المناخ (حرارة/أمطار) وواحدة
-// للإنتاج الزراعي - لأن الكارت نفسه في التصميم موضّح إن مصدرهم
-// مختلف ("Climate" مقابل "Crops")
+// 01. Year control
+// Two selected years: one for climate data, one for crop production.
 // ======================================================
 
 MEASURE 'measures_Climate & Agriculture'[C_Selected_Climate_Year] =
@@ -46,45 +36,43 @@ COALESCE(SelectedYear, LatestYear)
 
 
 // ======================================================
-// 02. كروت الـ KPI الخمسة - القيم الرئيسية
+// 02. KPI cards
 // ======================================================
 
 MEASURE 'measures_Climate & Agriculture'[C_Avg_Temperature] =
-// متوسط درجة الحرارة عبر كل نقاط الرصد الجغرافية والشهور
+// Mean temperature across all grid points and months.
 VAR Y = [C_Selected_Climate_Year]
 RETURN
 CALCULATE(AVERAGE(Fact_Climate[Temperature_C]), REMOVEFILTERS(Dim_Year), Calendar[YearNumber] = Y)
 
 MEASURE 'measures_Climate & Agriculture'[C_Avg_Annual_Rainfall] =
-// منهجية محسوبة بالظبط زي ما موضّح في كارت "Rainfall
-// Calculation": متوسط المطر الشهري عبر كل النقاط × 12. صح
-// رياضيًا هنا لأن كل نقطة عندها بالظبط 12 قيمة شهرية في السنة
+// Annual rainfall = mean monthly rainfall x 12. Each grid point has 12
+// monthly values per year.
 VAR Y = [C_Selected_Climate_Year]
 RETURN
 CALCULATE(AVERAGE(Fact_Climate[Rainfall_mm]) * 12, REMOVEFILTERS(Dim_Year), Calendar[YearNumber] = Y)
 
 MEASURE 'measures_Climate & Agriculture'[C_Max_Temperature] =
-// أعلى درجة حرارة اتسجلت في أي شهر وأي نقطة خلال السنة
+// Highest single grid-point month in the year.
 VAR Y = [C_Selected_Climate_Year]
 RETURN
 CALCULATE(MAX(Fact_Climate[Temperature_C]), REMOVEFILTERS(Dim_Year), Calendar[YearNumber] = Y)
 
 MEASURE 'measures_Climate & Agriculture'[C_Min_Temperature] =
-// أقل درجة حرارة اتسجلت
+// Lowest single grid-point month in the year.
 VAR Y = [C_Selected_Climate_Year]
 RETURN
 CALCULATE(MIN(Fact_Climate[Temperature_C]), REMOVEFILTERS(Dim_Year), Calendar[YearNumber] = Y)
 
 MEASURE 'measures_Climate & Agriculture'[C_Agricultural_Production] =
-// إجمالي إنتاج المحاصيل بالطن - من جدول تاني (Fact_Crops)،
-// عشان كده سنته منفصلة عن باقي كروت الصفحة
+// Crop production in tonnes, from Fact_Crops (hence its own year).
 VAR Y = [C_Selected_Crop_Year]
 RETURN
 CALCULATE(SUM(Fact_Crops[Production_t]), Fact_Crops[YearNumber] = Y, Dim_Item[Item_Type] = "Crop")
 
 
 // ======================================================
-// 03. السنة اللي فاتت + نسبة التغيّر + الجملة الجاهزة
+// 03. Previous year, change and label
 // ======================================================
 
 MEASURE 'measures_Climate & Agriculture'[C_Temperature_Previous_Year] =
@@ -173,8 +161,7 @@ IF(ISBLANK(G), "No prior-year comparison",
 
 
 // ======================================================
-// 04. نص "Latest: .... (Climate/Crops)" لكل كارت
-// لاحظ الاختلاف بين المصدرين في النص نفسه، زي الصورة بالظبط
+// 04. "Latest: ..." labels
 // ======================================================
 
 MEASURE 'measures_Climate & Agriculture'[C_Temperature_Latest_Label] =
@@ -193,14 +180,14 @@ MEASURE 'measures_Climate & Agriculture'[C_Agricultural_Production_Latest_Label]
 "Latest: " & FORMAT([C_Selected_Crop_Year], "0") & " (Crops)"
 
 MEASURE 'measures_Climate & Agriculture'[C_Latest_Max_Temp_Year_Label] =
-// لكروت "Latest Max/Min Temperature" الجانبية بجمب شارت Temperature Range
+// Year label beside the Temperature Range chart.
 "(" & FORMAT([C_Selected_Climate_Year], "0") & ")"
 
 
 // ======================================================
-// 05. مقاييس الاتجاه عبر السنين (بدون قفل على سنة واحدة)
-// للشارتات الأربعة: Temperature vs Production، Rainfall vs
-// Production، Annual Rainfall Trend، Temperature Range
+// 05. Trend measures (not locked to one year)
+// Used by the Temperature vs Production, Rainfall vs Production,
+// Annual Rainfall Trend and Temperature Range charts.
 // ======================================================
 
 MEASURE 'measures_Climate & Agriculture'[C_Avg_Temperature_Trend] =
@@ -216,14 +203,12 @@ MEASURE 'measures_Climate & Agriculture'[C_Min_Temperature_Trend] =
 MIN(Fact_Climate[Temperature_C])
 
 MEASURE 'measures_Climate & Agriculture'[C_Agricultural_Production_Trend] =
-// من Fact_Crops - مربوط بـ Fact_Climate عن طريق Dim_Year
-// المشترك، عشان شارتات "Temperature/Rainfall vs Production"
-// يعرضوا المصدرين مع بعض على نفس المحور الزمني
+// Joined to Fact_Climate through the shared Dim_Year.
 CALCULATE(SUM(Fact_Crops[Production_t]), Dim_Item[Item_Type] = "Crop")
 
 
 // ======================================================
-// اختبار سريع قبل Update model
+// Quick check: run in DAX query view before updating the model.
 // ======================================================
 EVALUATE
 ROW(

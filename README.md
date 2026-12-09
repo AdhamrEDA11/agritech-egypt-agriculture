@@ -13,12 +13,12 @@ Built as a team project on the DEPI (Digital Egypt Pioneers Initiative) data ana
 | | |
 | --- | --- |
 | **Question** | What has actually changed in Egyptian agriculture between 2000 and 2024, and where is the headroom? |
-| **Data** | 13 source files, about 235K rows once the wide year and month columns are reshaped, from FAOSTAT, the World Bank and NASA MERRA-2 |
+| **Data** | 13 source files from FAOSTAT, the World Bank and NASA MERRA-2: 22,568 FAOSTAT crop and livestock rows, 6,650 data rows in each NASA file |
 | **Model** | 9 tables in SQL Server: 4 facts, 4 dimensions and a calendar |
 | **Report** | 7 pages in Power BI, with custom DAX for every card, chart and comparison |
 | **Answer** | Production rose 51.8% while harvested area rose 28.7% and yield 18.0%, so more land did about three fifths of the work; 586.71K ha of equipped irrigation is unused |
 
-| Production, 2024 | Growth since 2000 | Average yield | Irrigation utilisation | Crops tracked |
+| Production, 2024 | Growth since 2000 (78 crop items) | Average yield | Irrigation utilisation | Crops tracked |
 | --- | --- | --- | --- | --- |
 | 98.02M tonnes | +51.8% | 16.34 t/ha | 85.38% of equipped land | 78 |
 
@@ -31,7 +31,7 @@ data/raw/                    the thirteen source files, as downloaded (four in w
 data/SOURCES.md              what each file is, where it came from, and its licence
 sql/agritech_egypt_full_script.sql   the complete, commented script: profiling, cleaning, model
 sql/archive/                 four earlier drafts kept for provenance
-dax/                         the measures exported from the Power BI model, by report page
+dax/                         the measures exported from the Power BI model, by report page (seven files)
 docs/data-model.md           the star schema, table by table, with the grain of each fact
 docs/case-study.pdf          the written case study (12 pages)
 images/                      the seven report pages, the Power BI model and the SQL Server diagram
@@ -51,8 +51,8 @@ The report answers that in six views: production and crops, irrigation and water
 | --- | --- | --- | --- |
 | FAOSTAT | `faostat_crops_livestock_egypt.csv` | Area harvested, yield and production by crop, Egypt, 2000–2024 | 22,568 |
 | FAOSTAT | `faostat_irrigated_land_egypt.csv` | Land equipped for irrigation | 53 |
-| NASA MERRA-2 | `nasa_merra2_rainfall_monthly.csv` | Monthly rainfall on the Egypt grid | 6,659 |
-| NASA MERRA-2 | `nasa_merra2_temperature_monthly.csv` | Monthly temperature at 2 m on the Egypt grid | 6,659 |
+| NASA MERRA-2 | `nasa_merra2_rainfall_monthly.csv` | Monthly rainfall on the Egypt grid | 6,650 |
+| NASA MERRA-2 | `nasa_merra2_temperature_monthly.csv` | Monthly temperature at 2 m on the Egypt grid | 6,650 |
 | World Bank | `world_bank/wb_arable_land_pct.csv` | Arable land, % of land area | 63 years |
 | World Bank | `world_bank/wb_fertilizer_consumption.csv` | Fertilizer, kg per hectare of arable land | 63 years |
 | World Bank | `world_bank/wb_population_total.csv` | Population, total | 65 years |
@@ -108,22 +108,37 @@ and one visual template:
 ### The measures
 
 [`dax/`](dax/) holds the measures exported from the model, page by page: overview, production,
-irrigation, climate, soil, yield cards, anomaly cards, and the fixes applied to blank fertilizer
-and arable-land values. They are the DAX text as written in the model, not a rewrite.
+yield cards, irrigation, climate, climate anomaly cards and soil, seven files in all. They are the
+DAX text as written in the model; only the comments were changed, to short English notes.
+
+Three files that overlapped were removed. `AgriTech_Overview_Measures_Complete.dax` is the last
+and most complete version of the overview measures. It contains every measure from the earlier
+`measures_overview.dax` and `AgriTech_Overview_Measures_Final.dax` (the Final file only fixed the
+`Fact_Irrigated[Area_1000ha]` column name and the irrigation coverage measure), and it already
+includes the blank-value fix for fertilizer and arable land that was kept as the separate
+`AgriTech_Fix_Fertilizer_Arable_Blank.dax`. Those three were deleted. They are in the git history.
 
 ## What the numbers show
 
 - **Production grew 51.8%**, from 64.57M to 98.02M tonnes, while harvested area grew 28.7% and
-  average yield grew 18.0%. Both levers moved, and land moved more: 28.7% more area times 18.0%
-  more yield is the 51.8% rise, so about three fifths of the growth came from more land and the
+  average yield grew 18.0%. The 51.8% covers the 78 crop items only; summing every FAOSTAT
+  production item, livestock products included, the rise is 46.2%. Both levers moved, and land
+  moved more: 28.7% more area times 18.0% more yield is the 51.8% rise, so about three fifths of the growth came from more land and the
   rest from better yields.
 - **78 crops are tracked.** Sugar beet (13.88M t), sugar cane (13.31M t) and wheat (9.40M t) lead
   by volume.
 - **Irrigation utilisation is 85.38%** of equipped land. The gap between equipped and actually
-  irrigated land is **586.71K ha**.
+  irrigated land is **586.71K ha**. FAOSTAT publishes "actually irrigated" only for 2019 to 2023,
+  so utilisation and the gap cannot be traced further back; equipped land runs 2000 to 2023.
 - **Crop output per person fell** from 884 kg to 841 kg, because population grew 59.5% against
   production's 51.8%.
-- **Arable land is 3.12% of land area**, and average rainfall is about 30.7 mm a year.
+- **Arable land is 3.12% of land area**, and rainfall was about 30.7 mm in 2024,
+  per grid cell. The report's rainfall card shows 30.70 for 2024; the file gives 30.75. The
+  25-year mean, 2000 to 2024, is 31.87 mm. The unit is annual millimetres: each year's value is the
+  sum of the 12 monthly values (the report computes it as the mean monthly value times 12). The
+  file header labels the parameter `mm/day`, which does not fit the magnitudes, and the original
+  NASA download request is not in this repository, so the unit is read from the values, not
+  confirmed against the source.
 
 ## Reproducing it
 

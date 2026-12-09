@@ -1,29 +1,20 @@
 /*
 ========================================================
 AgriTech | Egypt | Irrigation & Water
-Measure Table: 'measures_Irrigation & Water'
-========================================================
-ملحوظة على اسم الجدول: طلبت "measures_Irrigation & Water" بمسافات
-وحرف &. ده شغال في DAX لو اتكتب بين quotes ' ' زي ما هو تحت، بس
-لاحظ إنه مختلف عن أسلوب الجدولين التانيين (measures_overview,
-measures_production من غير مسافات/حروف كبيرة). لو حبيت تثبّت
-نفس الأسلوب، غيّره لـ measures_irrigation بس - الكود مش هيتأثر.
+Measure table: 'measures_Irrigation & Water'
 
-ملحوظتين تقنيتين قبل ما تستخدم الملف:
-1. دونات "Irrigated vs Non-Irrigated Share of Cropland" محتاج
-   جدول صغير منفصل (مش متصل بأي Fact) فيه صفين بس: "Irrigated"
-   و"Non-Irrigated". ده مش Measure، اتفقلك إزاي تعمله في آخر الملف.
-2. كارت "Irrigation Gap" - لاحظ إن النزول فيه خبر **كويس** (معناه
-   المساحة المجهزة والمروية فعليًا بيقربوا من بعض)، عكس باقي
-   الكروت اللي النزول فيها خبر وحش. وضحت ده في الكومنت عشان
-   متحطش نفس لون الأحمر/الأخضر الديفولت من غير ما تفكر.
+The "Irrigated vs Non-Irrigated Share of Cropland" donut needs a small
+disconnected table; see the note at the end of this file.
+
+Irrigation Gap: a falling gap is good news (equipped and actually
+irrigated area converge), unlike most cards where a fall is bad.
 ========================================================
 */
 
 DEFINE
 
 // ======================================================
-// 01. التحكم في السنة (Year Control)
+// 01. Year control
 // ======================================================
 
 MEASURE 'measures_Irrigation & Water'[I_Selected_Irrigation_Year] =
@@ -35,12 +26,12 @@ IF(NOT ISBLANK(SelectedYear) && SelectedYear <= LatestYear, SelectedYear, Latest
 
 
 // ======================================================
-// 02. كروت الـ KPI الخمسة - القيم الرئيسية
+// 02. KPI cards
 // ======================================================
 
 MEASURE 'measures_Irrigation & Water'[I_Actually_Irrigated_Land] =
-// المساحة اللي اتروت فعليًا بالهكتار (العمود بالمصدر بالألف
-// هكتار، عشان كده ×1000)
+// Actually irrigated area in hectares (source is in 1000 ha, so x 1000).
+// Source has this series for 2019-2023 only.
 VAR Y = [I_Selected_Irrigation_Year]
 RETURN
 CALCULATE(
@@ -50,8 +41,7 @@ CALCULATE(
 )
 
 MEASURE 'measures_Irrigation & Water'[I_Equipped_Irrigated_Land] =
-// المساحة "المجهزة" بالبنية التحتية للري - مش بالضرورة كلها
-// بتتروى فعليًا كل سنة
+// Area equipped for irrigation. Not all of it is irrigated each year.
 VAR Y = [I_Selected_Irrigation_Year]
 RETURN
 CALCULATE(
@@ -61,9 +51,8 @@ CALCULATE(
 )
 
 MEASURE 'measures_Irrigation & Water'[I_Irrigation_Share_Pct] =
-// نسبة الري من إجمالي الأرض الزراعية - جاهزة من المصدر نفسه
-// (مش محسوبة بقسمة مساحتين، عشان نتجنب مشكلة تكرار مساحة
-// الحصاد لو الأرض اتزرعت أكتر من موسم في نفس السنة)
+// Irrigated share of cropland, taken from the source rather than
+// computed, to avoid double counting multi-season harvested area.
 VAR Y = [I_Selected_Irrigation_Year]
 RETURN
 CALCULATE(
@@ -73,24 +62,20 @@ CALCULATE(
 )
 
 MEASURE 'measures_Irrigation & Water'[I_Irrigation_Gap] =
-// الفجوة بين المساحة "المجهزة" والمساحة "اللي بتتروى فعليًا"
-// بالهكتار - بتوضح قد إيه من البنية التحتية مش مُستغل بالكامل
+// Gap between equipped and actually irrigated area, in hectares.
 [I_Equipped_Irrigated_Land] - [I_Actually_Irrigated_Land]
 
 MEASURE 'measures_Irrigation & Water'[I_Irrigation_Gap_Share_Of_Equipped_Pct] =
-// الفجوة كنسبة من المساحة المجهزة - ده الرقم اللي بيظهر في
-// جملة Key Insights ("21.9% of equipped area")
+// Gap as a share of equipped area.
 DIVIDE([I_Irrigation_Gap], [I_Equipped_Irrigated_Land])
 
 MEASURE 'measures_Irrigation & Water'[I_Irrigation_Utilization_Pct] =
-// نسبة استغلال البنية التحتية = المروي فعليًا ÷ المجهز. كل
-// ما الرقم قرب من 100%، كل ما استغلال شبكات الري أفضل
+// Utilisation = actually irrigated / equipped.
 DIVIDE([I_Actually_Irrigated_Land], [I_Equipped_Irrigated_Land])
 
 
 // ======================================================
-// 03. السنة اللي فاتت + نسبة التغيّر + الجملة الجاهزة
-// (5 كروت × 3 مقاييس لكل واحد)
+// 03. Previous year, change and label
 // ======================================================
 
 MEASURE 'measures_Irrigation & Water'[I_Actually_Irrigated_Previous_Year] =
@@ -148,8 +133,8 @@ CALCULATE(
 )
 
 MEASURE 'measures_Irrigation & Water'[I_Irrigation_Share_YoY_Pct] =
-// لاحظ: ده فرق نقاط مئوية (Percentage Points) مقسوم على القيمة
-// القديمة، مش فرق Pct عادي، لأن العمود نفسه أصلاً نسبة مئوية
+// Percentage-point change divided by the previous value, because the
+// column is already a percentage.
 DIVIDE(
     [I_Irrigation_Share_Pct] - [I_Irrigation_Share_Previous_Year],
     [I_Irrigation_Share_Previous_Year]
@@ -171,8 +156,7 @@ DIVIDE(
 )
 
 MEASURE 'measures_Irrigation & Water'[I_Irrigation_Gap_YoY_Label] =
-// تذكير: نزول الفجوة (سالب) هنا خبر كويس، عكس باقي الكروت -
-// فكّر في عكس لون التنسيق الشرطي لها في الفورمات بتاع الفيجوال
+// A falling gap is good news; consider reversing the conditional-format colours.
 VAR G = [I_Irrigation_Gap_YoY_Pct]
 RETURN
 IF(ISBLANK(G), "No prior-year comparison",
@@ -195,7 +179,7 @@ IF(ISBLANK(G), "No prior-year comparison",
 
 
 // ======================================================
-// 04. نص "Latest: ...." لكل كارت
+// 04. "Latest: ..." labels
 // ======================================================
 
 MEASURE 'measures_Irrigation & Water'[I_Actually_Irrigated_Latest_Label] =
@@ -215,10 +199,9 @@ MEASURE 'measures_Irrigation & Water'[I_Irrigation_Utilization_Latest_Label] =
 
 
 // ======================================================
-// 05. مقاييس الاتجاه عبر السنين (بدون قفل على سنة واحدة)
-// لشارتات: Irrigated Land Trend, Actually vs Equipped (bars),
-// Irrigation Share Trend, Capacity Gap Trend, Utilization Trend،
-// والجدول "Irrigation & Production by Year"
+// 05. Trend measures (not locked to one year)
+// Used by the irrigation trend, actually-vs-equipped, share, gap and
+// utilisation charts and the Irrigation & Production by Year table.
 // ======================================================
 
 MEASURE 'measures_Irrigation & Water'[I_Actually_Irrigated_Trend] =
@@ -246,23 +229,22 @@ MEASURE 'measures_Irrigation & Water'[I_Irrigation_Utilization_Trend] =
 DIVIDE([I_Actually_Irrigated_Trend], [I_Equipped_Irrigated_Trend])
 
 MEASURE 'measures_Irrigation & Water'[I_Total_Crop_Production_Trend] =
-// إجمالي إنتاج المحاصيل - من جدول تاني (Fact_Crops) مربوط عن
-// طريق Dim_Year المشترك، عشان شارت "Production vs Irrigation"
-// يعرض الاتنين مع بعض على نفس المحور الزمني
+// Crop production from Fact_Crops, joined through the shared Dim_Year,
+// for the Production vs Irrigation chart.
 CALCULATE(SUM(Fact_Crops[Production_t]), Dim_Item[Item_Type] = "Crop")
 
 
 // ======================================================
-// 06. نسبة الري وعدم الري من إجمالي الأرض الزراعية (للدونات)
+// 06. Irrigated and non-irrigated share (donut)
 // ======================================================
 
 MEASURE 'measures_Irrigation & Water'[I_Non_Irrigated_Share_Pct] =
-// الباقي من الأرض الزراعية اللي مش مروية (100% - نسبة الري)
+// Remainder of cropland (100% minus irrigated share).
 1 - [I_Irrigation_Share_Pct]
 
 
 // ======================================================
-// 07. نصوص Key Irrigation Insights
+// 07. Key irrigation insight texts
 // ======================================================
 
 MEASURE 'measures_Irrigation & Water'[I_Irrigated_Trend_Insight_Text] =
@@ -275,7 +257,7 @@ FORMAT([I_Irrigation_Gap] / 1000000, "0.00") & "M ha (" &
 FORMAT([I_Irrigation_Gap_Share_Of_Equipped_Pct], "0.0%") & " of equipped area)."
 
 MEASURE 'measures_Irrigation & Water'[I_Production_vs_Irrigation_Status] =
-// بيقارن اتجاه الإنتاج والري مع بعض في نفس السنة المختارة
+// Compares production and irrigation trends in the selected year.
 VAR ProdUp = [I_Total_Crop_Production_Trend] > CALCULATE([I_Total_Crop_Production_Trend], REMOVEFILTERS(Dim_Year), Fact_Crops[YearNumber] = [I_Selected_Irrigation_Year] - 1)
 VAR IrrUp = [I_Actually_Irrigated_YoY_Pct] > 0
 RETURN
@@ -298,8 +280,8 @@ MEASURE 'measures_Irrigation & Water'[I_Utilization_Insight_Text] =
 " vs " & FORMAT([I_Selected_Irrigation_Year] - 1, "0") & ")."
 
 MEASURE 'measures_Irrigation & Water'[I_Food_Security_Status] =
-// توصيف بسيط لاستدامة الري - لو الاستغلال واتجاه الري بيتحسنوا
-// مع بعض، الاتجاه بيدعم الأمن الغذائي
+// Simple sustainability label: if utilisation and irrigation trend both
+// improve, the trend supports food security.
 VAR U = [I_Irrigation_Utilization_YoY_Pct]
 VAR I = [I_Actually_Irrigated_YoY_Pct]
 RETURN
@@ -317,7 +299,7 @@ LOWER([I_Food_Security_Status]) & "."
 
 
 // ======================================================
-// اختبار سريع قبل Update model
+// Quick check: run in DAX query view before updating the model.
 // ======================================================
 EVALUATE
 ROW(
@@ -335,15 +317,13 @@ ROW(
 
 /*
 ========================================================
-خطوة إضافية مطلوبة (مش Measure) — لشارت الدونات بس
-========================================================
-"Irrigated vs Non-Irrigated Share of Cropland" محتاج فئتين
-في صف منفصلين عشان الدونات يرسمهم كشريحتين. اعمل الآتي:
+Extra step (not a measure): donut table
 
-1. Home -> Enter Data -> جدول اسمه "Irrigation Category"،
-   عمود واحد اسمه "Category"، صفين بس: "Irrigated" و"Non-Irrigated"
-2. اعمل Measure جديد (ضيفه يدوي، مش جزء من DEFINE فوق لأنه
-   بيحتاج الجدول ده يكون موجود الأول):
+The donut needs one row per category.
+
+1. Home > Enter Data: a table "Irrigation Category" with one column
+   "Category" and two rows, "Irrigated" and "Non-Irrigated".
+2. Add this measure after that table exists:
 
 MEASURE 'measures_Irrigation & Water'[I_Cropland_Share_Value] =
 SWITCH(
@@ -352,7 +332,6 @@ SWITCH(
     "Non-Irrigated", [I_Non_Irrigated_Share_Pct]
 )
 
-3. في الدونات، حط 'Irrigation Category'[Category] في Legend،
-   وI_Cropland_Share_Value في Values
+3. In the donut, put Category in Legend and I_Cropland_Share_Value in Values.
 ========================================================
 */

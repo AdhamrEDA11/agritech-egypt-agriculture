@@ -1,23 +1,21 @@
 /*
 ========================================================
 AgriTech | Egypt | Overview
-Measure Table: measures_overview
-النسخة النهائية المجمّعة - كل التصحيحات اللي اتعملت لحد دلوقتي
-========================================================
+Measure table: measures_overview
+Consolidated overview measures, including the per-indicator year fixes.
 ========================================================
 */
 
 DEFINE
 
 // ======================================================
-// 01. التحكم في السنة (Year Control)
-// كل جدول حقائق (ومؤشر، في حالة Fact_Country_Year) له آخر
-// سنة متاحة مختلفة، فكل واحد منهم محتاج Selected_Year خاص بيه
-// بدل افتراض إن كلهم بنفس آخر سنة
+// 01. Year control
+// Each fact table (and each Fact_Country_Year indicator) has its own latest
+// available year, so each gets its own Selected_Year.
 // ======================================================
 
 MEASURE 'measures_overview'[O_Selected_Crop_Year] =
-// آخر سنة فيها بيانات محاصيل، أو السنة اللي اختارها المستخدم لو موجودة
+// Selected year, or the latest year with crop data.
 VAR SelectedYear = SELECTEDVALUE(Dim_Year[YearNumber])
 VAR LatestYear =
     CALCULATE(
@@ -28,7 +26,7 @@ RETURN
 COALESCE(SelectedYear, LatestYear)
 
 MEASURE 'measures_overview'[O_Selected_Irrigation_Year] =
-// نفس الفكرة لجدول الري
+// Same for irrigation.
 VAR SelectedYear = SELECTEDVALUE(Dim_Year[YearNumber])
 VAR LatestYear =
     CALCULATE(
@@ -43,7 +41,7 @@ IF(
 )
 
 MEASURE 'measures_overview'[O_Selected_Population_Year] =
-// آخر سنة فيها رقم سكان حقيقي (مش NULL) لمصر
+// Latest year with a non-blank population value for Egypt.
 VAR SelectedYear = SELECTEDVALUE(Dim_Year[YearNumber])
 VAR LatestYear =
     CALCULATE(
@@ -64,7 +62,7 @@ RETURN
 IF(NOT ISBLANK(SelectedYear) && SelectedYearHasData > 0, SelectedYear, LatestYear)
 
 MEASURE 'measures_overview'[O_Selected_CO2_Year] =
-// آخر سنة فيها رقم CO2 حقيقي لمصر
+// Latest year with a non-blank CO2 value for Egypt.
 VAR SelectedYear = SELECTEDVALUE(Dim_Year[YearNumber])
 VAR LatestYear =
     CALCULATE(
@@ -85,7 +83,7 @@ RETURN
 IF(NOT ISBLANK(SelectedYear) && SelectedYearHasData > 0, SelectedYear, LatestYear)
 
 MEASURE 'measures_overview'[O_Selected_Fertilizer_Year] =
-// آخر سنة فيها رقم أسمدة حقيقي لمصر (2023 حاليًا، مش 2024)
+// Latest year with a non-blank fertilizer value for Egypt.
 VAR SelectedYear = SELECTEDVALUE(Dim_Year[YearNumber])
 VAR LatestYear =
     CALCULATE(
@@ -106,7 +104,7 @@ RETURN
 IF(NOT ISBLANK(SelectedYear) && SelectedYearHasData > 0, SelectedYear, LatestYear)
 
 MEASURE 'measures_overview'[O_Selected_ArableLand_Year] =
-// آخر سنة فيها رقم أراضي زراعية حقيقي لمصر (2023 حاليًا، مش 2024)
+// Latest year with a non-blank arable-land value for Egypt.
 VAR SelectedYear = SELECTEDVALUE(Dim_Year[YearNumber])
 VAR LatestYear =
     CALCULATE(
@@ -127,7 +125,7 @@ RETURN
 IF(NOT ISBLANK(SelectedYear) && SelectedYearHasData > 0, SelectedYear, LatestYear)
 
 MEASURE 'measures_overview'[O_Selected_Climate_Year] =
-// نفس الفكرة لبيانات المناخ
+// Same for climate data.
 VAR SelectedYear = SELECTEDVALUE(Dim_Year[YearNumber])
 VAR LatestYear =
     CALCULATE(
@@ -157,7 +155,7 @@ MEASURE 'measures_overview'[O_Latest_Climate_Year] =
 CALCULATE(MAX(Calendar[YearNumber]), REMOVEFILTERS(Dim_Year))
 
 MEASURE 'measures_overview'[O_Latest_Data_Label] =
-// نص واحد يلخص آخر سنة متاحة لكل مصدر بيانات
+// One text line with the latest year of each data source.
 "Crop: " & FORMAT([O_Latest_Crops_Year], "0") &
 " | Irrigation: " & FORMAT([O_Latest_Irrigation_Year], "0") &
 " | Population: " & FORMAT([O_Selected_Population_Year], "0") &
@@ -168,11 +166,11 @@ MEASURE 'measures_overview'[O_Latest_Data_Label] =
 
 
 // ======================================================
-// 02. كروت الـ KPI الرئيسية (Main KPI Cards)
+// 02. Main KPI cards
 // ======================================================
 
 MEASURE 'measures_overview'[O_Total_Production] =
-// إجمالي إنتاج المحاصيل بالطن (المحاصيل بس، مش منتجات حيوانية)
+// Total crop production in tonnes (crops only, no livestock products).
 VAR Y = [O_Selected_Crop_Year]
 RETURN
 CALCULATE(
@@ -182,7 +180,7 @@ CALCULATE(
 )
 
 MEASURE 'measures_overview'[O_Harvested_Area] =
-// إجمالي "مساحة الحصاد" (ممكن تتكرر لو الأرض اتزرعت أكتر من موسم)
+// Harvested area. Can double count land planted more than once a year.
 VAR Y = [O_Selected_Crop_Year]
 RETURN
 CALCULATE(
@@ -192,11 +190,12 @@ CALCULATE(
 )
 
 MEASURE 'measures_overview'[O_Average_Yield_t_ha] =
-// متوسط مرجّح = إجمالي الإنتاج ÷ إجمالي المساحة (أدق من AVERAGE مباشر)
+// Weighted mean: total production / total area.
 DIVIDE([O_Total_Production], [O_Harvested_Area])
 
 MEASURE 'measures_overview'[O_Actually_Irrigated_Land] =
-// المساحة اللي اتروت فعليًا بالهكتار (العمود بالمصدر بالألف هكتار، عشان كده ×1000)
+// Actually irrigated area in hectares (source is in 1000 ha, so x 1000).
+// Source has this series for 2019-2023 only.
 VAR Y = [O_Selected_Irrigation_Year]
 RETURN
 CALCULATE(
@@ -206,7 +205,7 @@ CALCULATE(
 )
 
 MEASURE 'measures_overview'[O_Equipped_Irrigated_Land] =
-// المساحة "المجهزة" للري (بنية تحتية، مش بالضرورة كلها بتتروى كل سنة)
+// Area equipped for irrigation.
 VAR Y = [O_Selected_Irrigation_Year]
 RETURN
 CALCULATE(
@@ -216,7 +215,7 @@ CALCULATE(
 )
 
 MEASURE 'measures_overview'[O_Irrigation_Coverage_Pct] =
-// نسبة الري من إجمالي الأرض الزراعية - جاهزة من المصدر نفسه
+// Irrigated share of cropland, taken from the source.
 VAR Y = [O_Selected_Irrigation_Year]
 RETURN
 CALCULATE(
@@ -226,7 +225,7 @@ CALCULATE(
 )
 
 MEASURE 'measures_overview'[O_Population] =
-// عدد سكان مصر (من بيانات البنك الدولي)
+// Population of Egypt (World Bank).
 VAR Y = [O_Selected_Population_Year]
 RETURN
 CALCULATE(
@@ -236,7 +235,7 @@ CALCULATE(
 )
 
 MEASURE 'measures_overview'[O_Agricultural_CO2] =
-// انبعاثات الزراعة (مليون طن مكافئ CO2 - بتشمل غازات تانية زي الميثان)
+// Agricultural emissions (Mt CO2e, includes gases such as methane).
 VAR Y = [O_Selected_CO2_Year]
 RETURN
 CALCULATE(
@@ -246,7 +245,7 @@ CALCULATE(
 )
 
 MEASURE 'measures_overview'[O_Fertilizer_Use] =
-// متوسط استهلاك الأسمدة لكل هكتار أرض صالحة للزراعة
+// Fertilizer use per hectare of arable land.
 VAR Y = [O_Selected_Fertilizer_Year]
 RETURN
 CALCULATE(
@@ -256,7 +255,7 @@ CALCULATE(
 )
 
 MEASURE 'measures_overview'[O_Arable_Land_Pct] =
-// نسبة الأرض الصالحة للزراعة من إجمالي مساحة مصر
+// Arable land as a share of land area.
 VAR Y = [O_Selected_ArableLand_Year]
 RETURN
 CALCULATE(
@@ -267,7 +266,7 @@ CALCULATE(
 
 
 // ======================================================
-// 03. اتجاه الإنتاج + التغيّر السنوي (Trend + YoY)
+// 03. Production trend and year-over-year change
 // ======================================================
 
 MEASURE 'measures_overview'[O_Production_Trend] =
@@ -322,7 +321,7 @@ DIVIDE([O_Yield_YoY_Change_t_ha], [O_Yield_Previous_Year_t_ha])
 
 
 // ======================================================
-// 04. أكتر المحاصيل إنتاجًا (Top Crops)
+// 04. Top crops
 // ======================================================
 
 MEASURE 'measures_overview'[O_Crop_Production] =
@@ -335,7 +334,7 @@ MEASURE 'measures_overview'[O_Crop_Yield_t_ha] =
 DIVIDE([O_Crop_Production], [O_Crop_Harvested_Area])
 
 MEASURE 'measures_overview'[O_Top_Crop] =
-// اسم المحصول صاحب أعلى إنتاج في السنة المختارة
+// Crop with the highest production in the selected year.
 VAR Y = [O_Selected_Crop_Year]
 VAR CropTable =
     TOPN(
@@ -388,7 +387,7 @@ DIVIDE([O_Top_Crop_Production], [O_Top_Crop_Area])
 
 
 // ======================================================
-// 05. القمح والأمن الغذائي (Wheat / Food Security)
+// 05. Wheat and food security
 // ======================================================
 
 MEASURE 'measures_overview'[O_Wheat_Production] =
@@ -418,14 +417,14 @@ DIVIDE(
 )
 
 MEASURE 'measures_overview'[O_Wheat_Production_Per_Person_kg] =
-// نصيب الفرد من إنتاج القمح بالكيلوجرام - مؤشر أمن غذائي مباشر
+// Wheat production per person in kg.
 DIVIDE([O_Wheat_Production] * 1000, [O_Population])
 
 
 // ======================================================
-// 06. لمحة المناخ (Climate Snapshot)
-// منهجية: المطر السنوي = متوسط المطر الشهري × 12 (صح رياضيًا
-// هنا لأن كل نقطة عندها بالظبط 12 قيمة شهرية في السنة)
+// 06. Climate snapshot
+// Annual rainfall = mean monthly rainfall x 12 (each grid point has 12
+// monthly values per year).
 // ======================================================
 
 MEASURE 'measures_overview'[O_Avg_Temperature] =
@@ -472,7 +471,7 @@ DIVIDE([O_Rainfall_YoY_Change], [O_Rainfall_Previous_Year])
 
 
 // ======================================================
-// 07. الاستدامة ومؤشرات الدولة (Sustainability)
+// 07. Sustainability and country indicators
 // ======================================================
 
 MEASURE 'measures_overview'[O_Population_Previous_Year] =
@@ -529,7 +528,7 @@ DIVIDE([O_Arable_Land_Pct] - [O_Arable_Land_Previous_Year], [O_Arable_Land_Previ
 
 
 // ======================================================
-// 08. مقارنات الري (Irrigation Comparisons)
+// 08. Irrigation comparisons
 // ======================================================
 
 MEASURE 'measures_overview'[O_Irrigation_Previous_Year] =
@@ -563,7 +562,7 @@ DIVIDE(
 
 
 // ======================================================
-// 09. نصوص وحالة ديناميكية (Dynamic Text / Status)
+// 09. Dynamic text and status
 // ======================================================
 
 MEASURE 'measures_overview'[O_Production_Status] =
@@ -607,7 +606,7 @@ IF(ISBLANK(G), "No prior-year comparison",
    IF(G >= 0, "↑ ", "↓ ") & FORMAT(ABS(G), "0.0%") & " vs " & FORMAT([O_Selected_Crop_Year] - 1, "0"))
 
 MEASURE 'measures_overview'[O_Yield_YoY_Label] =
-// (كانت ناقصة) - نفس نمط الكروت التانية، للـ Average Yield
+// Same pattern as the other cards, for Average Yield.
 VAR G = [O_Yield_YoY_Pct]
 RETURN
 IF(ISBLANK(G), "No prior-year comparison",
@@ -620,8 +619,7 @@ IF(ISBLANK(G), "No prior-year comparison",
    IF(G >= 0, "↑ ", "↓ ") & FORMAT(ABS(G), "0.0%") & " vs " & FORMAT([O_Selected_Irrigation_Year] - 1, "0"))
 
 MEASURE 'measures_overview'[O_Population_YoY_Label] =
-// (كانت ناقصة) - لاحظ إنها بتستخدم O_Selected_Population_Year
-// الخاص بيها، مش سنة الري أو المحاصيل
+// Uses its own O_Selected_Population_Year.
 VAR G = [O_Population_YoY_Pct]
 RETURN
 IF(ISBLANK(G), "No prior-year comparison",
@@ -663,7 +661,7 @@ MEASURE 'measures_overview'[O_System_Summary] =
 
 
 // ======================================================
-// 10. مقاييس آمنة للخريطة (Map-Safe Climate Measures)
+// 10. Map-safe climate measures
 // ======================================================
 
 MEASURE 'measures_overview'[O_Map_Avg_Temperature] =
@@ -677,8 +675,8 @@ DISTINCTCOUNT(Dim_Location[Location_ID])
 
 
 // ======================================================
-// 11. مساعدات عرض النصوص في الكروت (Card Value Labels)
-// النص الجاهز للقيمة الكبيرة في كل كارت (124.8M, 14.4 t/ha...)
+// 11. Card value labels
+// Formatted text for the big value on each card.
 // ======================================================
 
 MEASURE 'measures_overview'[O_Production_Card_Label] =
@@ -713,10 +711,9 @@ FORMAT([O_Avg_Annual_Rainfall], "0.0") & " mm"
 
 
 // ======================================================
-// 12. نص "Latest: ...." الجاهز لكل كارت (كانوا ناقصين)
-// كل واحدة بتاخد Selected_Year بتاع المؤشر بتاعها هي (مش
-// سنة مشتركة) - عشان كده Fertilizer/Arable Land هيطلعوا
-// "Latest: 2023" وIrrigated Land "Latest: 2022"، مش 2024
+// 12. "Latest: ..." labels
+// Each uses its own indicator year, so Fertilizer and Arable Land can show
+// an earlier year than the crop data.
 // ======================================================
 
 MEASURE 'measures_overview'[O_Production_Latest_Label] =
@@ -745,7 +742,7 @@ MEASURE 'measures_overview'[O_Arable_Land_Latest_Label] =
 
 
 // ======================================================
-// اختبار سريع قبل Update model
+// Quick check: run in DAX query view before updating the model.
 // ======================================================
 EVALUATE
 ROW(

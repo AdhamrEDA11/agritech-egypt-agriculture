@@ -1,31 +1,22 @@
 /*
 ========================================================
 AgriTech | Egypt | Production & Crops
-Measure Table: measures_production
-========================================================
-ملحوظتين مهمين قبل ما تستخدم الملف ده:
+Measure table: measures_production
 
-1. "Top Crop Production" (28.4M) و"Wheat Production" (15.2M)
-   ف الصورة المرجعية رقمين مختلفين لنفس المحصول تقريبًا (القمح
-   هو أكبر محصول أصلاً زي ما ظاهر في Top 10). في بياناتك
-   الحقيقية الاتنين هيطلعوا **نفس الرقم بالظبط** لأن القمح
-   فعلاً هو المحصول الأكبر إنتاجًا - مش غلط مني، الصورة نفسها
-   فيها رقمين وهميين مش متطابقين لبعض.
+Top Crop Production and Wheat Production return the same value when wheat
+is the top crop.
 
-2. شارت "Crop Yield Performance" محتاج تجميع "Other Crops"
-   (كل المحاصيل التانية في فئة واحدة) - ده مش ممكن بـ Measure
-   لوحده، محتاج عمود محسوب (Calculated Column) جديد في Dim_Item
-   أول حاجة. حطيته في آخر الملف ده واضح إنه عمود مش Measure.
+The "Other Crops" yield group needs a calculated column in Dim_Item,
+given at the end of this file. It is a column, not a measure.
 ========================================================
 */
 
 DEFINE
 
 // ======================================================
-// 01. التحكم في السنة (Year Control)
-// الصفحة دي كلها من جدول واحد أساسي (Fact_Crops)، فمحتاجين
-// بس سنة واحدة للمحاصيل. سنة السكان منفصلة لأنها من جدول تاني
-// (Fact_Country_Year) ومحتاجة لكارت "Wheat per Person"
+// 01. Year control
+// The page reads Fact_Crops, so it needs one crop year. Population has
+// its own year (Fact_Country_Year) for the Wheat per Person card.
 // ======================================================
 
 MEASURE 'measures_production'[P_Selected_Crop_Year] =
@@ -36,9 +27,8 @@ RETURN
 COALESCE(SelectedYear, LatestYear)
 
 MEASURE 'measures_production'[P_Selected_Population_Year] =
-// آخر سنة فيها رقم سكان حقيقي (مش NULL) - نفس منطق مقياس
-// Overview، معمول بشكل مستقل هنا عشان جدول measures_production
-// يفضل قائم بذاته من غير ما يعتمد على جدول measures_overview
+// Latest year with a non-blank population value. Same logic as the overview
+// file, kept here so this table stands alone.
 VAR SelectedYear = SELECTEDVALUE(Dim_Year[YearNumber])
 VAR LatestYear =
     CALCULATE(
@@ -60,11 +50,11 @@ IF(NOT ISBLANK(SelectedYear) && SelectedYearHasData > 0, SelectedYear, LatestYea
 
 
 // ======================================================
-// 02. كروت الـ KPI الستة - القيم الرئيسية
+// 02. KPI cards
 // ======================================================
 
 MEASURE 'measures_production'[P_Total_Production] =
-// إجمالي إنتاج كل المحاصيل بالطن في السنة المختارة
+// Total crop production in tonnes for the selected year.
 VAR Y = [P_Selected_Crop_Year]
 RETURN
 CALCULATE(
@@ -74,7 +64,7 @@ CALCULATE(
 )
 
 MEASURE 'measures_production'[P_Harvested_Area] =
-// إجمالي المساحة المحصودة بالهكتار (ممكن تتكرر لو موسمين في نفس السنة)
+// Total harvested area in hectares. Can double count land planted twice a year.
 VAR Y = [P_Selected_Crop_Year]
 RETURN
 CALCULATE(
@@ -84,13 +74,12 @@ CALCULATE(
 )
 
 MEASURE 'measures_production'[P_Average_Yield_t_ha] =
-// متوسط مرجّح = إجمالي الإنتاج ÷ إجمالي المساحة (أدق من AVERAGE
-// مباشر على عمود الإنتاجية لأنه بيدي وزن أكبر للمحاصيل الأوسع مساحة)
+// Weighted mean: total production / total area. Weights wide-area crops
+// more than a plain AVERAGE of the yield column.
 DIVIDE([P_Total_Production], [P_Harvested_Area])
 
 MEASURE 'measures_production'[P_Top_Crop] =
-// اسم المحصول صاحب أعلى إنتاج في السنة المختارة (بيتغيّر تلقائي
-// لو غيّرت السنة، مش ثابت على "قمح" دايمًا)
+// Crop with the highest production in the selected year.
 VAR Y = [P_Selected_Crop_Year]
 VAR CropTable =
     TOPN(
@@ -107,7 +96,7 @@ RETURN
 CONCATENATEX(CropTable, Dim_Item[Item], ", ")
 
 MEASURE 'measures_production'[P_Top_Crop_Production] =
-// كمية إنتاج أكبر محصول (كارت "Top Crop Production")
+// Production of the top crop.
 VAR Y = [P_Selected_Crop_Year]
 VAR CropTable =
     TOPN(
@@ -124,13 +113,11 @@ RETURN
 MAXX(CropTable, [__Production])
 
 MEASURE 'measures_production'[P_Top_Crop_Share_Pct] =
-// نسبة أكبر محصول من إجمالي الإنتاج (الرقم اللي بيظهر في
-// "Key Insights" زي "22.8% of total")
+// Top crop as a share of total production.
 DIVIDE([P_Top_Crop_Production], [P_Total_Production])
 
 MEASURE 'measures_production'[P_Wheat_Production] =
-// إنتاج القمح تحديدًا (فلترة مباشرة على Item = Wheat، بغض النظر
-// هل هو أكبر محصول ولا لأ)
+// Wheat production, filtered directly on Item = Wheat.
 VAR Y = [P_Selected_Crop_Year]
 RETURN
 CALCULATE(
@@ -141,9 +128,7 @@ CALCULATE(
 )
 
 MEASURE 'measures_production'[P_Wheat_Per_Person_kg] =
-// نصيب الفرد من إنتاج القمح بالكيلوجرام - إنتاج القمح (طن) ×
-// 1000 عشان يتحول كيلو، تقسيم على عدد السكان. مؤشر مباشر على
-// الاكتفاء الذاتي من السلعة الغذائية الأهم في مصر
+// Wheat per person in kg: wheat tonnes x 1000 / population.
 VAR Y = [P_Selected_Population_Year]
 VAR Pop =
     CALCULATE(
@@ -157,9 +142,8 @@ DIVIDE([P_Wheat_Production] * 1000, Pop)
 
 
 // ======================================================
-// 03. التغيّر السنوي (YoY) للكروت الستة
-// كل كارت KPI محتاج 3 مقاييس: قيمة السنة اللي فاتت، نسبة
-// التغيّر، والجملة الجاهزة للعرض تحت الكارت
+// 03. Year-over-year change for the six cards
+// Each card has three measures: previous-year value, % change, label.
 // ======================================================
 
 MEASURE 'measures_production'[P_Production_Previous_Year] =
@@ -213,8 +197,8 @@ IF(ISBLANK(G), "No prior-year comparison",
    IF(G >= 0, "↑ ", "↓ ") & FORMAT(ABS(G), "0.0%") & " vs " & FORMAT([P_Selected_Crop_Year] - 1, "0"))
 
 MEASURE 'measures_production'[P_Top_Crop_Production_Previous_Year] =
-// إنتاج **نفس** المحصول اللي كان الأكبر في السنة المختارة، في
-// السنة اللي فاتت (مش أكبر محصول في السنة اللي فاتت لو كان مختلف)
+// Production of the same crop that was top in the selected year, taken in
+// the previous year.
 VAR Y = [P_Selected_Crop_Year]
 VAR TopItem =
     VAR CropTable =
@@ -298,10 +282,9 @@ IF(ISBLANK(G), "No prior-year comparison",
 
 
 // ======================================================
-// 04. نص "Latest: ...." لكل كارت
-// كلهم مبنيين على سنة المحاصيل ماعدا Wheat per Person اللي
-// بتعتمد كمان على سنة السكان، فلو السنتين مختلفين هنعرض الأصغر
-// (الأكثر تقييدًا) عشان الكارت يبقى دقيق
+// 04. "Latest: ..." labels
+// Based on the crop year, except Wheat per Person, which also depends on
+// the population year; the earlier of the two is shown.
 // ======================================================
 
 MEASURE 'measures_production'[P_Production_Latest_Label] =
@@ -324,18 +307,14 @@ MEASURE 'measures_production'[P_Wheat_Per_Person_Latest_Label] =
 
 
 // ======================================================
-// 05. مقاييس الاتجاه عبر السنين (Trend Measures)
-// دول مختلفين عن اللي فوق: مفيهمش قفل على سنة معينة، عشان
-// يتحطوا في شارت خطي/عمودي بيعرض كل السنين مع بعض (كل نقطة
-// بتاخد قيمتها من فلتر السنة اللي في الشارت نفسه تلقائيًا).
-// بيتحطوا في فيجوال معاه Dim_Item[Item] (legend أو rows) عشان
-// يطلعوا مقسّمين لكل محصول لوحده - زي شارت "3-Crop Production
-// Trend" و"Crop × Year × Production" matrix
+// 05. Trend measures (not locked to one year)
+// For line and column charts that show all years. Used with Dim_Item[Item]
+// in the legend or rows for the 3-Crop Production Trend chart and the
+// Crop x Year x Production matrix.
 // ======================================================
 
 MEASURE 'measures_production'[P_Crop_Production_Trend] =
-// إنتاج أي محصول عبر أي سنة - بيتحدد تلقائي من الفلتر البصري
-// (Legend أو Matrix rows/columns) اللي حاطه في الفيجوال
+// Production of any crop in any year, set by the visual filter context.
 CALCULATE(SUM(Fact_Crops[Production_t]), Dim_Item[Item_Type] = "Crop")
 
 MEASURE 'measures_production'[P_Crop_Area_Trend] =
@@ -346,16 +325,14 @@ DIVIDE([P_Crop_Production_Trend], [P_Crop_Area_Trend])
 
 
 // ======================================================
-// 06. التغيّر السنوي "لكل سنة في الشارت نفسه" (ليس سنة واحدة
-// مختارة) - لازم يكون مقياس مختلف عن القسم 03 لأن شارت
-// "Year-over-Year Production Change" بيعرض 5 أعمدة (2020-2024)
-// كل واحد بالتغيّر بتاعه هو، مش كلهم بنفس "السنة المختارة"
+// 06. Year-over-year change per chart year
+// The Year-over-Year Production Change chart shows each year's own
+// change, so it needs a measure separate from section 03.
 // ======================================================
 
 MEASURE 'measures_production'[P_Production_YoY_Pct_ByAxisYear] =
-// نفس حساب YoY% لكن بيستخدم السنة اللي الشارت نفسه حاطها في
-// العمود/الصف (مش [P_Selected_Crop_Year] الثابتة)، عشان تظهر
-// قيمة مختلفة لكل عمود في شارت الأعمدة
+// Same YoY % calculation, but using the year on the chart axis rather
+// than [P_Selected_Crop_Year].
 VAR CurrYear = SELECTEDVALUE(Dim_Year[YearNumber])
 VAR CurrVal = [P_Crop_Production_Trend]
 VAR PrevVal =
@@ -369,14 +346,13 @@ DIVIDE(CurrVal - PrevVal, PrevVal)
 
 
 // ======================================================
-// 07. توزيع المساحة المحصودة حسب المحصول (نسبة مئوية)
-// لشارت "Harvested Area Distribution by Crop" الدائري
+// 07. Harvested area share by crop (%)
+// For the Harvested Area donut.
 // ======================================================
 
 MEASURE 'measures_production'[P_Crop_Area_Share_Pct] =
-// نسبة مساحة المحصول (حسب فلتر Dim_Item في الشارت) من إجمالي
-// مساحة كل المحاصيل - بيستخدم ALL(Dim_Item) عشان ياخد الإجمالي
-// الحقيقي بغض النظر عن أي محصول متفلتر عليه السياق الحالي
+// Crop area (per Dim_Item filter) as a share of all crops' area. ALL(Dim_Item)
+// keeps the denominator at the all-crops total.
 VAR Y = [P_Selected_Crop_Year]
 VAR CropArea =
     CALCULATE(SUM(Fact_Crops[Area_Harvested_ha]), Fact_Crops[YearNumber] = Y, Dim_Item[Item_Type] = "Crop")
@@ -392,7 +368,7 @@ DIVIDE(CropArea, TotalArea)
 
 
 // ======================================================
-// 08. نصوص Key Insights (أسفل الصفحة)
+// 08. Key insight texts
 // ======================================================
 
 MEASURE 'measures_production'[P_Production_Insight_Text] =
@@ -413,8 +389,7 @@ MEASURE 'measures_production'[P_Area_Insight_Text] =
 " compared to " & FORMAT([P_Selected_Crop_Year] - 1, "0") & "."
 
 MEASURE 'measures_production'[P_Food_Security_Status] =
-// توصيف نصي بسيط لحالة الأمن الغذائي بناءً على الإنتاج والإنتاجية
-// مع بعض - منطق مبسط: لو الاتنين بيزيدوا، الاتجاه إيجابي
+// Simple label from production and yield together: both rising is positive.
 VAR P = [P_Production_YoY_Pct]
 VAR Yd = [P_Yield_YoY_Pct]
 RETURN
@@ -433,7 +408,7 @@ IF([P_Yield_YoY_Pct] >= 0, "stable", "declining") &
 
 
 // ======================================================
-// اختبار سريع قبل Update model
+// Quick check: run in DAX query view before updating the model.
 // ======================================================
 EVALUATE
 ROW(
