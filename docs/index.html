@@ -283,7 +283,6 @@ function lineChart(host, series, opts) {
       svg.appendChild(lab);
     }
   });
-  host.appendChild(svg);
 }
 // Horizontal bars, one per crop, for the selected year and basis.
 function barChart(host, rows, basis) {
@@ -292,6 +291,7 @@ function barChart(host, rows, basis) {
   const pad = {l: Math.round(Math.min(210, w * 0.44)), r: Math.round(Math.min(70, w * 0.16)), t: 6, b: 6};
   const h = pad.t + pad.b + rows.length * rowH;
   const svg = svgRoot(w, h);
+  host.appendChild(svg);   // in the document first, so text can be measured
   const innerW = w - pad.l - pad.r;
   const max = Math.max(...rows.map(r => r[basis] || 0));
   rows.forEach((r, i) => {
@@ -305,6 +305,10 @@ function barChart(host, rows, basis) {
     svg.appendChild(label);
     const avail = pad.l - 12;
     let name = r.name;
+    // a character-count cap first, so the label is safe even if measuring fails,
+    // then the measured trim for the exact font
+    const maxChars = Math.max(8, Math.floor(avail / 6.2));
+    if (name.length > maxChars) name = name.slice(0, maxChars - 1).replace(/[\s,]+$/, "") + "…";
     label.textContent = name;
     let guard = 0;
     while (name.length > 6 && label.getComputedTextLength() > avail && guard++ < 80) {
@@ -317,7 +321,6 @@ function barChart(host, rows, basis) {
     val.textContent = basis === "t" ? fmtCompact(v) + " t" : basis === "ha" ? fmtCompact(v) + " ha" : fmtInt(v) + " kg/ha";
     svg.appendChild(val);
   });
-  host.appendChild(svg);
 }
 function sparkBars(host, data, opts) {
   // temperature: line plus anomaly bars around the mean
@@ -355,7 +358,6 @@ function sparkBars(host, data, opts) {
     t.textContent = y;
     svg.appendChild(t);
   });
-  host.appendChild(svg);
 }
 function index(data, baseYear) {
   const base = data[String(baseYear)];
