@@ -328,11 +328,13 @@ FROM Calendar;
 ALTER TABLE Dim_Year
 ALTER COLUMN YearNumber INT NOT NULL;
 
-ALTER TABLE Calendar
-ADD CONSTRAINT FK_Calendar_Year FOREIGN KEY (YearNumber) REFERENCES Dim_Year (YearNumber);
-
+-- the primary key comes first: SQL Server will not accept a foreign key to a
+-- column that is not yet a key on the referenced side
 ALTER TABLE Dim_Year
 ADD CONSTRAINT PK_Dim_Year PRIMARY KEY (YearNumber);
+
+ALTER TABLE Calendar
+ADD CONSTRAINT FK_Calendar_Year FOREIGN KEY (YearNumber) REFERENCES Dim_Year (YearNumber);
 
 SELECT * FROM Dim_Year;
 GO
