@@ -12,6 +12,18 @@ Built as a team project on the DEPI (Digital Egypt Pioneers Initiative) data ana
 
 **[Read the case study (PDF)](docs/case-study.pdf)** · 12 pages, with the model, the numbers and the limits
 
+![The overview page of the seven-page Power BI report.](images/01-overview.png)
+
+*The overview page of the seven-page Power BI report.*
+
+**The question.** Over 25 years, did Egypt grow more food because it farmed more land, or because it farmed better?
+
+**What it found.**
+- Production grew 51.8%, from 64.57M to 98.02M tonnes, against 28.7% more harvested area and 18.0% more yield, so about three fifths of the growth came from land and the rest from better farming.
+- Crop output per person fell from 884 kg to 841 kg, because population grew 59.5% against production's 51.8%.
+
+**Running it.** The SQL scripts run in order in `sql/`, and the measures are exported in `dax/`; the report itself is a Power BI file that is not published here.
+
 ## At a glance
 
 | | |
