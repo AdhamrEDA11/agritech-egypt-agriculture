@@ -251,6 +251,13 @@ Then open Power BI Desktop, connect to the database, and rebuild the model as
 itself is not in this repository, so the report is the one step here that cannot be rebuilt from
 the files; everything it reads can.
 
+One table in the report's model is not built here. `Dim_Soil_Properties` feeds the Soil & Natural
+Resources page and is built inside Power BI from the five soil CSVs in `data/raw/soil/`; no script
+in `sql/` loads those files. The archived script in `sql/archive/` still carries a
+`DROP TABLE IF EXISTS Dim_Soil_Properties` from an earlier version of the model, which is the only
+trace of the table outside the report file. So the model is ten tables: the nine the script builds,
+plus that one. Anyone rebuilding the report needs to add it by hand.
+
 ## Limitations
 
 - **One country, one slice.** Egypt only; the model is not built for cross-country comparison.
