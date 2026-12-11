@@ -16,6 +16,8 @@ Built as a team project on the DEPI (Digital Egypt Pioneers Initiative) data ana
 
 *The overview page of the seven-page Power BI report.*
 
+**Dashboard PDF:** [`dashboard/AgriTech-Dashboard.pdf`](dashboard/AgriTech-Dashboard.pdf) · Static PDF of the 7-page Power BI report, exported 11 December 2026, with the data cutoff the report itself states.
+
 **The question.** Over 25 years, did Egypt grow more food because it farmed more land, or because it farmed better?
 
 **What it found.**
